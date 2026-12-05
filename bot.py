@@ -127,7 +127,10 @@ async def maybe_send_voice(
     message = update.effective_message
     if message is None:
         return
-    await message.reply_voice(voice=InputFile(path), caption=f"💬 {choice['es']}")
+    with open(path, "rb") as audio:
+        await message.reply_voice(
+            voice=InputFile(audio), caption=f"💬 {choice['es']}"
+        )
     log_voice_sent(user_id, choice["id"])
 
 
@@ -140,9 +143,10 @@ async def send_test_audio(update: Update) -> None:
     path = REPO_ROOT / choice["audio_path"]
     if not path.exists():
         return
-    await update.effective_message.reply_voice(
-        voice=InputFile(path), caption=f"💬 {choice['es']}"
-    )
+    with open(path, "rb") as audio:
+        await update.effective_message.reply_voice(
+            voice=InputFile(audio), caption=f"💬 {choice['es']}"
+        )
 
 
 def menu_markup() -> InlineKeyboardMarkup:
