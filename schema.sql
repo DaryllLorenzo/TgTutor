@@ -30,8 +30,12 @@ CREATE TABLE IF NOT EXISTS users (
     xp_total         integer NOT NULL DEFAULT 0,
     current_streak   integer NOT NULL DEFAULT 0,
     longest_streak   integer NOT NULL DEFAULT 0,
-    days_practiced   integer NOT NULL DEFAULT 0
+    days_practiced   integer NOT NULL DEFAULT 0,
+    -- Tarea de escritura asignada y aún no entregada (weekly o libre).
+    pending_writing  jsonb
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_writing jsonb;
 
 -- Un archivo .md = un set. Metadatos del frontmatter.
 CREATE TABLE IF NOT EXISTS exercise_sets (
@@ -114,8 +118,15 @@ CREATE TABLE IF NOT EXISTS writing_submissions (
     missing_words text[] NOT NULL DEFAULT '{}',
     meets_min   boolean NOT NULL,
     skill       text,
+    source      text NOT NULL DEFAULT 'free' CHECK (source IN ('free', 'weekly')),
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE writing_submissions ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'free';
+ALTER TABLE writing_submissions
+    DROP CONSTRAINT IF EXISTS writing_submissions_source_check;
+ALTER TABLE writing_submissions
+    ADD CONSTRAINT writing_submissions_source_check CHECK (source IN ('free', 'weekly'));
 
 -- Progreso por skill (UC-006).
 CREATE TABLE IF NOT EXISTS skill_progress (

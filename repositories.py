@@ -317,20 +317,112 @@ def profile_stats(user_id: int) -> dict[str, Any]:
 def save_writing(
     user_id: int, prompt: str, words: list[str], min_words: int, text: str,
     word_count: int, missing_words: list[str], meets_min: bool, skill: str | None,
+    source: str = "free",
 ) -> dict[str, Any]:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "INSERT INTO writing_submissions "
-            "(user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill) "
-            "VALUES (%s, %s, %s::text[], %s, %s, %s, %s::text[], %s, %s) RETURNING id, created_at",
-            (user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill),
+            "(user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill, source) "
+            "VALUES (%s, %s, %s::text[], %s, %s, %s, %s::text[], %s, %s, %s) RETURNING id, created_at",
+            (user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill, source),
         )
         row = cur.fetchone()
         cur.execute(
             "INSERT INTO events (event_type, user_id, payload) VALUES ('writing_submitted', %s, %s::jsonb)",
-            (user_id, json.dumps({"id": row["id"], "word_count": word_count, "meets_min": meets_min})),
+            (user_id, json.dumps({
+                "id": row["id"], "word_count": word_count,
+                "meets_min": meets_min, "source": source,
+            })),
         )
     return {"id": row["id"], "created_at": row["created_at"]}
+
+
+def assign_writing(user_id: int, task: dict[str, Any], source: str) -> None:
+    """Guarda la tarea de escritura pendiente (la lee on_text aunque venga del cron)."""
+    payload = {**task, "source": source}
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE users SET pending_writing = %s::jsonb WHERE id = %s",
+            (json.dumps(payload, ensure_ascii=False), user_id),
+        )
+
+
+def clear_pending_writing(user_id: int) -> None:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE users SET pending_writing = NULL WHERE id = %s", (user_id,))
+
+
+def writing_submitted_this_week(user_id: int) -> bool:
+    """True si ya entregó una tarea semanal en la semana local (lunes-domingo)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM writing_submissions w "
+            "JOIN users u ON u.id = w.user_id "
+            "WHERE w.user_id = %s AND w.source = 'weekly' "
+            "AND (w.created_at AT TIME ZONE u.timezone)::date "
+            ">= date_trunc('week', now() AT TIME ZONE u.timezone)::date LIMIT 1",
+            (user_id,),
+        )
+        return cur.fetchone() is not None
+
+
+def writing_stats(user_id: int) -> dict[str, Any]:
+    """Estadísticas de escritura para ver progreso en el tiempo."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT count(*) AS total, "
+            "coalesce(round(avg(word_count)), 0) AS avg_words, "
+            "coalesce(max(word_count), 0) AS max_words, "
+            "coalesce(min(word_count), 0) AS min_words, "
+            "count(*) FILTER (WHERE meets_min) AS meets, "
+            "count(*) FILTER (WHERE source = 'weekly') AS weekly "
+            "FROM writing_submissions WHERE user_id = %s",
+            (user_id,),
+        )
+        stats = cur.fetchone()
+        cur.execute(
+            "SELECT id, word_count, meets_min, source, created_at "
+            "FROM writing_submissions WHERE user_id = %s "
+            "ORDER BY created_at DESC LIMIT 5",
+            (user_id,),
+        )
+        stats["recent"] = cur.fetchall()
+    return stats
+
+
+def get_writing(user_id: int, writing_id: int) -> dict[str, Any] | None:
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT * FROM writing_submissions WHERE id = %s AND user_id = %s",
+            (writing_id, user_id),
+        )
+        return cur.fetchone()
+
+
+def all_writings(user_id: int) -> list[dict[str, Any]]:
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT id, prompt, text, word_count, min_words, meets_min, source, created_at "
+            "FROM writing_submissions WHERE user_id = %s ORDER BY created_at ASC",
+            (user_id,),
+        )
+        return cur.fetchall()
+
+
+def reset_streak_if_inactive() -> int:
+    """UC-006 4c: resetea la racha de quien no practicó ayer ni hoy (fecha local)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE users u SET current_streak = 0 "
+            "WHERE u.current_streak > 0 AND u.deleted_at IS NULL "
+            "AND NOT EXISTS ("
+            "  SELECT 1 FROM exercise_attempts a "
+            "  WHERE a.user_id = u.id "
+            "  AND (a.answered_at AT TIME ZONE u.timezone)::date "
+            ">= (now() AT TIME ZONE u.timezone)::date - 1"
+            ")"
+        )
+        return cur.rowcount
 
 
 def active_voices(categoria: str | None = None) -> list[dict[str, Any]]:

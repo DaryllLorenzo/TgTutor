@@ -6,7 +6,7 @@
 | :--- | :--- |
 | ID | UC-006 |
 | Topic | gamificacion |
-| Status | Draft |
+| Status | Implemented |
 | Owner | Tú (proyecto personal) |
 | Last updated | 2026-12-04 |
 | Related invariants | BR-05 de UC-002 |
@@ -93,3 +93,5 @@
 - Cada respuesta guarda `exercise_attempts.skill` (denormalizado desde `exercises`) para consultar históricos por clasificación sin join.
 - El feedback incluye la `skill` del ejercicio y el desglose del día; `/perfil` muestra XP, nivel global, nivel por skill, rachas y días practicados.
 - Los textos de `/escribir` se guardan en `writing_submissions` y cuentan en el perfil; son la base para estadísticas de escritura a lo largo del tiempo.
+- **4c implementado:** `reset_streak_if_inactive()` se ejecuta al inicio del cron diario y pone `current_streak = 0` a quien no tuvo intentos ayer ni hoy (fecha local).
+- Se emiten los eventos `xp_awarded`, `level_up` y `profile_viewed`; el feedback avisa "⬆️ ¡Subiste a nivel N!" y `/perfil` muestra barra de progreso con los XP que faltan para el siguiente nivel y estadísticas de escritura (total, promedio, máximo y últimas longitudes).

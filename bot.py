@@ -18,6 +18,7 @@ import random
 import re
 import threading
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -40,9 +41,13 @@ from reminder import send_daily_reminders
 from writing import format_task, pick_task
 from repositories import (
     active_voices,
+    all_writings,
+    assign_writing,
+    clear_pending_writing,
     daily_progress,
     days_since_last_attempt,
     get_or_create_user,
+    get_writing,
     insert_attempt,
     last_voice_sent_at,
     level_for,
@@ -56,6 +61,7 @@ from repositories import (
     update_user_settings,
     user_xp,
     writing_history,
+    writing_stats,
 )
 
 load_dotenv()
@@ -152,6 +158,8 @@ async def send_test_audio(update: Update) -> None:
 def menu_markup() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("✏️ Practicar", callback_data="menu:practicar")],
+        [InlineKeyboardButton("✍️ Escribir", callback_data="menu:escribir")],
+        [InlineKeyboardButton("📝 Mis textos", callback_data="menu:textos")],
         [InlineKeyboardButton("⚙️ Config", callback_data="menu:config")],
     ])
 
@@ -195,9 +203,22 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     context.user_data.pop("pending", None)
 
     level_up = level_for(user_xp(user["id"])) > level_for(xp_before)
+    xp_after = user_xp(user["id"])
+    level_before = level_for(xp_before)
+    level_now = level_for(xp_after)
+    if xp_after > xp_before:
+        log_event("xp_awarded", user["id"], {
+            "amount": xp_after - xp_before, "skill": exercise["skill"],
+        })
+    if level_now > level_before:
+        log_event("level_up", user["id"], {
+            "from": level_before, "to": level_now, "skill": exercise["skill"],
+        })
     await maybe_send_voice(update, user["id"], correct, gap_before, level_up)
 
     text = build_feedback(exercise, correct, card)
+    if level_now > level_before:
+        text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
     progress = daily_progress(user["id"])
     remaining = max(0, DAILY_GOAL - progress["total"])
     text += (
@@ -283,8 +304,15 @@ async def perfil_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     user = ensure_user(update)
     stats = profile_stats(user["id"])
     level = level_for(stats["xp_total"])
+    prev_xp = 100 * (level - 1) * level // 2
+    next_xp = 100 * level * (level + 1) // 2
+    faltan = max(0, next_xp - stats["xp_total"])
+    span = max(1, next_xp - prev_xp)
+    filled = min(10, max(0, int(10 * (stats["xp_total"] - prev_xp) / span)))
+    bar = "█" * filled + "░" * (10 - filled)
     lines = [
         f"👤 Perfil — Nivel {level} · {stats['xp_total']} XP",
+        f"{bar} faltan {faltan} XP para N{level + 1}",
         f"🔥 Racha: {stats['current_streak']} días (máx. {stats['longest_streak']})",
         f"📅 Días practicados: {stats['days_practiced']} · Ejercicios: {stats['total_attempts']}",
         f"✍️ Textos guardados: {stats['writing_count']}",
@@ -296,15 +324,56 @@ async def perfil_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             lines.append(f"· {row['skill']}: N{row['level']} ({row['xp']} XP)")
     else:
         lines.append("(aún sin XP: respondé ejercicios para empezar)")
+
+    wstats = writing_stats(user["id"])
+    lines += ["", "✍️ Escritura:"]
+    if wstats["total"]:
+        trend = " → ".join(str(r["word_count"]) for r in reversed(wstats["recent"]))
+        lines.append(
+            f"· Textos: {wstats['total']} (semanal: {wstats['weekly']}) · "
+            f"promedio {wstats['avg_words']} pal. · máx {wstats['max_words']}"
+        )
+        lines.append(f"· Cumplen el mínimo: {wstats['meets']}/{wstats['total']}")
+        if trend:
+            lines.append(f"· Últimas (más antiguo → más nuevo): {trend}")
+    else:
+        lines.append("(todavía sin textos: escribí uno con /escribir)")
     await update.message.reply_text("\n".join(lines))
+    log_event("profile_viewed", user["id"], {})
 
 
 async def escribir_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
         return
+    user = ensure_user(update)
     task = pick_task()
-    context.user_data["writing"] = task
-    await update.message.reply_text(format_task(task))
+    assign_writing(user["id"], task, "free")
+    await update.effective_message.reply_text(format_task(task, source="free"))
+
+
+async def textos_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update) or not is_allowed(update):
+        return
+    user = ensure_user(update)
+    history = writing_history(user["id"], 10)
+    if not history:
+        await update.effective_message.reply_text(
+            "Todavía no guardaste ningún texto. Escribí uno con /escribir."
+        )
+        return
+    lines = ["📝 Tus últimos textos:", ""]
+    for row in history:
+        flag = "✅" if row["meets_min"] else "⚠️"
+        lines.append(
+            f"{flag} #{row['id']} · {row['word_count']} pal. · {row['created_at']:%Y-%m-%d}"
+        )
+    lines.append("\nTocá un botón para leer uno completo.")
+    buttons = [
+        [InlineKeyboardButton(f"#{row['id']} ({row['word_count']} pal.)", callback_data=f"text:view:{row['id']}")]
+        for row in history
+    ]
+    buttons.append([InlineKeyboardButton("📤 Exportar todo", callback_data="text:export")])
+    await update.effective_message.reply_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(buttons))
 
 
 async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -341,6 +410,45 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     if kind == "menu" and parts[0] == "config":
         await query.edit_message_text(config_help(ensure_user(update)))
+        return
+    if kind == "menu" and parts[0] == "escribir":
+        await escribir_command(update, context)
+        return
+    if kind == "menu" and parts[0] == "textos":
+        await textos_command(update, context)
+        return
+    if kind == "text" and parts[0] == "view":
+        user = ensure_user(update)
+        row = get_writing(user["id"], int(parts[1]))
+        if not row:
+            await query.answer("Ese texto no existe.", show_alert=True)
+            return
+        flag = "✅ cumple el mínimo" if row["meets_min"] else "⚠️ con observaciones"
+        body = (
+            f"📝 Texto #{row['id']} · {row['created_at']:%Y-%m-%d} · {row['source']}\n"
+            f"Tema: {row['prompt']}\n"
+            f"Palabras: {row['word_count']}/{row['min_words']} · {flag}\n\n"
+            f"{row['text']}"
+        )
+        await query.message.reply_text(body)
+        return
+    if kind == "text" and parts[0] == "export":
+        user = ensure_user(update)
+        rows = all_writings(user["id"])
+        if not rows:
+            await query.answer("No hay textos para exportar.", show_alert=True)
+            return
+        out: list[str] = []
+        for r in rows:
+            out.append(f"#{r['id']} · {r['created_at']:%Y-%m-%d} · {r['word_count']} pal. · {r['source']}")
+            out.append(f"Tema: {r['prompt']}")
+            out.append(r["text"])
+            out.append("")
+        payload = "\n".join(out).encode("utf-8")
+        await query.message.reply_document(
+            InputFile(BytesIO(payload), filename="mis_textos.txt"),
+            caption=f"📤 {len(rows)} textos exportados.",
+        )
         return
     if kind == "next":
         await send_exercise(update, context, skill=parts[0] if parts else None)
@@ -386,19 +494,20 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
         return
 
-    task = context.user_data.get("writing")
+    user = ensure_user(update)
+    task = user.get("pending_writing")
     if task:
-        user = ensure_user(update)
         text = update.message.text or ""
         lowered = text.lower()
         missing = [word for word in task["palabras"] if word.lower() not in lowered]
         count = len(text.split())
         meets = count >= task["min"] and not missing
+        source = task.get("source", "free")
         result = save_writing(
             user["id"], task["tema"], task["palabras"], task["min"], text,
-            count, missing, meets, task["skill"],
+            count, missing, meets, task["skill"], source=source,
         )
-        context.user_data.pop("writing", None)
+        clear_pending_writing(user["id"])
         history = writing_history(user["id"], 3)
         lines = [
             "✍️ Texto guardado ✅" if meets else "✍️ Texto guardado (con observaciones)",
@@ -430,6 +539,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("progreso", progreso_command))
     app.add_handler(CommandHandler("perfil", perfil_command))
     app.add_handler(CommandHandler("escribir", escribir_command))
+    app.add_handler(CommandHandler("textos", textos_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     app.add_error_handler(on_error)

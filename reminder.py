@@ -1,4 +1,9 @@
-"""UC-001: envío real del recordatorio diario (disparado por /cron/reminder)."""
+"""UC-001: envío real del recordatorio diario (disparado por /cron/reminder).
+
+Además del plan diario, los sábados (fecha local del usuario) envía la tarea de
+escritura semanal si todavía no la entregó. También aplica el reset de racha del
+UC-006 4c para usuarios inactivos ayer.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +11,7 @@ import asyncio
 import os
 from datetime import datetime, timezone
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
@@ -14,7 +20,14 @@ from telegram import Bot
 
 from db import get_connection
 from practice import select_exercise
-from repositories import log_event, studied_today
+from repositories import (
+    assign_writing,
+    log_event,
+    reset_streak_if_inactive,
+    studied_today,
+    writing_submitted_this_week,
+)
+from writing import format_task, pick_task
 
 load_dotenv()
 
@@ -35,6 +48,18 @@ async def _send(chat_id: int, text: str, markup: InlineKeyboardMarkup | None) ->
         await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
+def _local_tz(name: str) -> Any:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return timezone.utc
+
+
+def _is_saturday(user: dict[str, Any]) -> bool:
+    """Python weekday(): lunes=0 ... sábado=5, domingo=6."""
+    return datetime.now(_local_tz(user["timezone"])).weekday() == 5
+
+
 def _plan_text(exercise: dict[str, Any] | None) -> tuple[str, InlineKeyboardMarkup]:
     plan = "\n".join(f"{i}. {skill}" for i, skill in enumerate(BLOCKS, start=1))
     warmup = exercise["prompt"] if exercise else "Hoy no hay ejercicio disponible."
@@ -46,9 +71,12 @@ def _plan_text(exercise: dict[str, Any] | None) -> tuple[str, InlineKeyboardMark
 
 
 def send_daily_reminders() -> dict[str, int]:
-    """Devuelve {'sent': n, 'skipped': n, 'failed': n}."""
-    result = {"sent": 0, "skipped": 0, "failed": 0}
+    """Devuelve {'sent', 'skipped', 'failed', 'writing'}."""
+    result = {"sent": 0, "skipped": 0, "failed": 0, "writing": 0}
+    reset_streak_if_inactive()
+
     for user in enabled_users():
+        # --- recordatorio diario (plan o refuerzo) ---
         if studied_today(user["id"]):
             text = f"Ya cumpliste hoy 🔥 racha: {user['current_streak']} días"
             markup = None
@@ -71,4 +99,17 @@ def send_daily_reminders() -> dict[str, int]:
         except Exception as exc:  # noqa: BLE001 - el cron debe seguir con los demás
             log_event("reminder_failed", user["id"], {"error": type(exc).__name__})
             result["failed"] += 1
+
+        # --- tarea de escritura semanal (sábados) ---
+        if _is_saturday(user) and not writing_submitted_this_week(user["id"]):
+            task = pick_task()
+            assign_writing(user["id"], task, "weekly")
+            try:
+                asyncio.run(_send(user["telegram_id"], format_task(task, source="weekly"), None))
+                log_event("writing_assigned", user["id"], {"task_id": task["id"], "source": "weekly"})
+                result["writing"] += 1
+            except Exception as exc:  # noqa: BLE001
+                log_event("reminder_failed", user["id"], {"error": type(exc).__name__})
+                result["failed"] += 1
+
     return result

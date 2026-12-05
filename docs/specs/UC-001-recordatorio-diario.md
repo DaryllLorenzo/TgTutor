@@ -6,7 +6,7 @@
 | :--- | :--- |
 | ID | UC-001 |
 | Topic | recordatorios |
-| Status | Draft |
+| Status | Implemented |
 | Owner | Tú (proyecto personal) |
 | Last updated | 2026-12-04 |
 | Related invariants | N/A |
@@ -93,4 +93,5 @@
 
 - `POST /cron/reminder` ya envía el mensaje real: consulta los usuarios con `reminder_enabled`, arma el plan de 5 bloques y un calentamiento vía UC-002/UC-005, envía por Telegram y registra `reminder_sent` o `reminder_skipped`.
 - En modo polling el envío usa una instancia de `Bot` por ejecución (no depende del loop de la app principal).
-- La respuesta al Action devuelve `{"ok": true, "sent": N, "skipped": N, "failed": N}`.
+- La respuesta al Action devuelve `{"ok": true, "sent": N, "skipped": N, "failed": N, "writing": N}`.
+- Los **sábados** (fecha local del usuario) el mismo cron envía además la tarea de escritura semanal (una por semana; `writing_submitted_this_week` evita repetir) y la registra como `writing_assigned`. La tarea queda en `users.pending_writing` para que el bot la lea al recibir el texto, aunque el envío venga del proceso de cron.

@@ -45,9 +45,21 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
 ```
 
-Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`), `/practicar`, `/progreso`, `/perfil` y `/escribir`.
+### Comandos del bot
 
-Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones) con el detalle del día; el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. `/escribir` propone un tema con palabras obligatorias y un mínimo de palabras; el texto se guarda en `writing_submissions`.
+| Comando | Descripción |
+| :--- | :--- |
+| `/start` | Registra al usuario y muestra el menú principal. |
+| `/config` | Ver o cambiar ajustes: `tz`, `hora`, `recordatorio`, `idioma`. |
+| `/practicar` | Trae el siguiente ejercicio (primero las tarjetas que tocan hoy). |
+| `/progreso` | Muestra el progreso del día: total, correctas e incorrectas. |
+| `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
+| `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
+| `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
+
+Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje.
+
+`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
@@ -105,6 +117,8 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 ## Estado actual
 
-Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001), perfil con XP/rachas/niveles (UC-006) y escritura larga guardada en BD.
+Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel) y escritura larga guardada en BD.
+
+Hay 100 ejercicios (20 sets × 5) cubriendo las 5 skills, sin contenido repetido. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.
