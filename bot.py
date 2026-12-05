@@ -66,7 +66,7 @@ def menu_markup() -> InlineKeyboardMarkup:
     ])
 
 
-def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
+async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
     user = ensure_user(update)
     exercise = select_exercise(user["id"], skill=skill, lang=user["target_language"])
     if exercise is None:
@@ -80,12 +80,12 @@ def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str
         })
 
     if update.callback_query:
-        update.callback_query.edit_message_text(text, reply_markup=markup)
+        await update.callback_query.edit_message_text(text, reply_markup=markup)
     else:
-        update.message.reply_text(text, reply_markup=markup)
+        await update.message.reply_text(text, reply_markup=markup)
 
 
-def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str) -> None:
+async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str) -> None:
     pending = context.user_data.get("pending")
     if not pending:
         return
@@ -107,7 +107,7 @@ def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str,
         [InlineKeyboardButton("Siguiente ➡️", callback_data=f"next:{exercise['skill']}")]
     ])
     message = update.callback_query.message if update.callback_query else update.message
-    message.reply_text(text, reply_markup=markup)
+    await message.reply_text(text, reply_markup=markup)
 
 
 def config_help(user: dict[str, Any]) -> str:
@@ -171,7 +171,7 @@ async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update):
         return
-    send_exercise(update, context)
+    await send_exercise(update, context)
 
 
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -181,13 +181,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     kind, *parts = data.split(":")
 
     if kind == "menu" and parts[0] == "practicar":
-        send_exercise(update, context)
+        await send_exercise(update, context)
         return
     if kind == "menu" and parts[0] == "config":
-        query.edit_message_text(config_help(ensure_user(update)))
+        await query.edit_message_text(config_help(ensure_user(update)))
         return
     if kind == "next":
-        send_exercise(update, context, skill=parts[0] if parts else None)
+        await send_exercise(update, context, skill=parts[0] if parts else None)
         return
 
     pending = context.user_data.get("pending")
@@ -206,20 +206,20 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             options = pending["exercise"]["payload"]["opciones"]
             chosen = ", ".join(options[i] for i in sorted(selected)) or "(ninguna)"
             text = pending["exercise"]["prompt"] + f"\n\nSeleccionadas: {chosen}"
-            query.edit_message_text(text, reply_markup=query.message.reply_markup)
+            await query.edit_message_text(text, reply_markup=query.message.reply_markup)
             return
-        finish_answer(update, context, "option", str(index))
+        await finish_answer(update, context, "option", str(index))
         return
 
     if kind == "done":
-        finish_answer(update, context, "done", "")
+        await finish_answer(update, context, "done", "")
         return
 
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not context.user_data.get("pending"):
         return
-    finish_answer(update, context, "text", update.message.text or "")
+    await finish_answer(update, context, "text", update.message.text or "")
 
 
 def build_app() -> Application:
