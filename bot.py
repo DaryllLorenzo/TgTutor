@@ -1,46 +1,238 @@
-"""Bot mínimo de TG Tutor.
+"""Bot de Telegram: Fase 1 (UC-003, UC-005, UC-002).
 
-/start comprueba la conexión con Neon y responde.
+Comandos:
+    /start              alta del usuario y menú
+    /config             ver/cambiar ajustes
+    /practicar          siguiente ejercicio
+
 Arrancar:
     uv run python bot.py
 """
 
+from __future__ import annotations
+
 import json
 import os
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import Application, ApplicationBuilder, CommandHandler, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import (
+    Application,
+    ApplicationBuilder,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 
-from db import get_connection
+from practice import build_feedback, evaluate, format_exercise, select_exercise
+from repositories import (
+    get_or_create_user,
+    insert_attempt,
+    log_event,
+    review_card,
+    update_user_settings,
+)
 
 load_dotenv()
 
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Responde al /start e incluye el estado de Neon."""
-    try:
-        with get_connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1;")
-                cur.fetchone()
-        db_status = "Neon OK ✅"
-    except Exception as exc:
-        db_status = f"Neon FAIL ❌ ({type(exc).__name__})"
+# --------------------------------------------------------------------------- helpers
 
-    await update.message.reply_text(
-        f"Hola 👋 soy TG Tutor.\nBase de datos: {db_status}"
+def ensure_user(update: Update) -> dict[str, Any]:
+    telegram_user = update.effective_user
+    return get_or_create_user(
+        telegram_user.id,
+        telegram_user.username,
+        telegram_user.first_name,
     )
 
 
+def is_private(update: Update) -> bool:
+    """UC-003 BR-04: fase 1 sólo chats privados."""
+    return update.effective_chat is not None and update.effective_chat.type == "private"
+
+
+def menu_markup() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("✏️ Practicar", callback_data="menu:practicar")],
+        [InlineKeyboardButton("⚙️ Config", callback_data="menu:config")],
+    ])
+
+
+def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
+    user = ensure_user(update)
+    exercise = select_exercise(user["id"], skill=skill, lang=user["target_language"])
+    if exercise is None:
+        text = "No hay ejercicios disponibles para ese idioma/skill."
+        markup = None
+    else:
+        text, markup = format_exercise(exercise)
+        context.user_data["pending"] = {"exercise": exercise, "selected": set()}
+        log_event("exercise_sent", user["id"], {
+            "exercise_id": exercise["id"], "type": exercise["tipo"], "skill": exercise["skill"],
+        })
+
+    if update.callback_query:
+        update.callback_query.edit_message_text(text, reply_markup=markup)
+    else:
+        update.message.reply_text(text, reply_markup=markup)
+
+
+def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str) -> None:
+    pending = context.user_data.get("pending")
+    if not pending:
+        return
+    exercise = pending["exercise"]
+    user = ensure_user(update)
+
+    correct, raw_answer, normalized = evaluate(
+        exercise, raw, kind, selected=pending.get("selected") if kind == "done" else None
+    )
+    insert_attempt(user["id"], exercise["id"], raw_answer, normalized, correct)
+    card = review_card(user["id"], exercise["id"], correct)  # BR-07: después del intento
+    log_event("exercise_attempted", user["id"], {
+        "exercise_id": exercise["id"], "correct": correct,
+    })
+    context.user_data.pop("pending", None)
+
+    text = build_feedback(exercise, correct, card)
+    markup = InlineKeyboardMarkup([
+        [InlineKeyboardButton("Siguiente ➡️", callback_data=f"next:{exercise['skill']}")]
+    ])
+    message = update.callback_query.message if update.callback_query else update.message
+    message.reply_text(text, reply_markup=markup)
+
+
+def config_help(user: dict[str, Any]) -> str:
+    return (
+        "Ajustes actuales:\n"
+        f"· Zona horaria: {user['timezone']}\n"
+        f"· Recordatorio: {user['reminder_time']} ({'on' if user['reminder_enabled'] else 'off'})\n"
+        f"· Idioma objetivo: {user['target_language']}\n\n"
+        "Cambiar:\n"
+        "/config tz America/Bogota\n"
+        "/config hora 07:00\n"
+        "/config recordatorio on|off\n"
+        "/config idioma ru|en"
+    )
+
+
+# --------------------------------------------------------------------------- handlers
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update):
+        return
+    user = ensure_user(update)
+    await update.message.reply_text(
+        f"Hola {user['first_name'] or ''}👋 soy TG Tutor.\n"
+        f"Zona horaria: {user['timezone']} · objetivo: {user['target_language']}\n\n"
+        "Elige qué quieres hacer:",
+        reply_markup=menu_markup(),
+    )
+
+
+async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update):
+        return
+    args = context.args or []
+    telegram_id = update.effective_user.id
+    if not args:
+        await update.message.reply_text(config_help(ensure_user(update)))
+        return
+
+    key, *rest = args
+    value = " ".join(rest)
+    try:
+        if key == "tz" and value:
+            ZoneInfo(value)
+            user = update_user_settings(telegram_id, timezone=value)
+        elif key == "hora" and re.match(r"^\d{2}:\d{2}$", value):
+            user = update_user_settings(telegram_id, reminder_time=value)
+        elif key == "recordatorio" and value in ("on", "off"):
+            user = update_user_settings(telegram_id, reminder_enabled=value == "on")
+        elif key == "idioma" and value in ("ru", "en"):
+            user = update_user_settings(telegram_id, target_language=value)
+        else:
+            await update.message.reply_text("No entendí. Escribe /config para ver las opciones.")
+            return
+    except (ZoneInfoNotFoundError, ValueError):
+        await update.message.reply_text("Valor inválido. Escribe /config para ver las opciones.")
+        return
+    await update.message.reply_text("✅ Guardado.\n\n" + config_help(user))
+
+
+async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update):
+        return
+    send_exercise(update, context)
+
+
+async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    kind, *parts = data.split(":")
+
+    if kind == "menu" and parts[0] == "practicar":
+        send_exercise(update, context)
+        return
+    if kind == "menu" and parts[0] == "config":
+        query.edit_message_text(config_help(ensure_user(update)))
+        return
+    if kind == "next":
+        send_exercise(update, context, skill=parts[0] if parts else None)
+        return
+
+    pending = context.user_data.get("pending")
+    if not pending or pending["exercise"]["id"] != parts[0]:
+        await query.answer("Ese ejercicio ya expiró, usa /practicar.", show_alert=True)
+        return
+
+    if kind == "ans":
+        index = int(parts[1])
+        if pending["exercise"]["tipo"] == "multiple_select":
+            selected: set[int] = pending["selected"]
+            if index in selected:
+                selected.remove(index)
+            else:
+                selected.add(index)
+            options = pending["exercise"]["payload"]["opciones"]
+            chosen = ", ".join(options[i] for i in sorted(selected)) or "(ninguna)"
+            text = pending["exercise"]["prompt"] + f"\n\nSeleccionadas: {chosen}"
+            query.edit_message_text(text, reply_markup=query.message.reply_markup)
+            return
+        finish_answer(update, context, "option", str(index))
+        return
+
+    if kind == "done":
+        finish_answer(update, context, "done", "")
+        return
+
+
+async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update) or not context.user_data.get("pending"):
+        return
+    finish_answer(update, context, "text", update.message.text or "")
+
+
 def build_app() -> Application:
-    """Construye la app con el token del .env."""
     app = ApplicationBuilder().token(os.environ["TELEGRAM_BOT_TOKEN"]).build()
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("config", config_command))
+    app.add_handler(CommandHandler("practicar", practicar_command))
+    app.add_handler(CallbackQueryHandler(on_callback))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     return app
 
+
+# --------------------------------------------------------------------------- Render health/cron
 
 class HealthHandler(BaseHTTPRequestHandler):
     """Health check de Render + disparador del cron (UC-001)."""
@@ -70,7 +262,6 @@ class HealthHandler(BaseHTTPRequestHandler):
         if not expected or header != f"Bearer {expected}":
             self._json(401, {"ok": False, "error": "unauthorized"})
             return
-        # TODO UC-001: armar el plan del día y enviar el recordatorio.
         self._json(200, {"ok": True, "sent": 0, "note": "reminder logic pending"})
 
     def log_message(self, format: str, *args: object) -> None:
@@ -78,7 +269,6 @@ class HealthHandler(BaseHTTPRequestHandler):
 
 
 def serve_health() -> None:
-    """Escucha en 0.0.0.0:$PORT (Render exige un puerto abierto)."""
     port = int(os.environ.get("PORT", "10000"))
     ThreadingHTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
 

@@ -31,8 +31,11 @@ Guías de consulta en texto plano: género, plural, casos gramaticales, números
 ## Estructura
 
 ```
-bot.py                  /start, /health y /cron/reminder
+bot.py                  handlers de Telegram + /health + /cron/reminder
 db.py                   conexión a Neon con psycopg
+repositories.py         usuarios, intentos y tarjetas (UC-003/005/002)
+practice.py             selección, formato y evaluación de ejercicios
+normalize.py            normalizadores de respuestas
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
 scripts/build_exercises.py  .md → SQL idempotente
 docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
@@ -40,6 +43,8 @@ docs/materiales/        guías de estudio + INDICE.txt
 docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
 ```
+
+Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`) y `/practicar`.
 
 ## Pipeline de ejercicios
 
@@ -78,4 +83,6 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 ## Estado actual
 
-Funcionan `/start` (con estado de Neon), `/health` y `/cron/reminder` con validación de secreto. El envío real del recordatorio del UC-001 todavía está pendiente: hoy el endpoint responde `sent: 0`.
+Implementados UC-003 (alta y ajustes), UC-005 (los 4 tipos de ejercicio con feedback) y UC-002 (repetición espaciada con `activo`/soft-delete y una revisión por día local). Siguen pendientes el envío real del recordatorio (UC-001, hoy `/cron/reminder` responde `sent: 0`) y `/perfil` (UC-006).
+
+Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba).

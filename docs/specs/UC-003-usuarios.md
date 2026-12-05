@@ -65,7 +65,7 @@
 ## 7. Observable Evidence and Tests
 
 - **Events:** `user_created {user_id, telegram_id}`, `user_updated {user_id, fields}`.
-- **CLI / API:** `/start` → mensaje de bienvenida; `/config` → menú de ajustes.
+- **CLI / API:** `/start` → mensaje de bienvenida con menú; `/config` → ajustes por argumentos (`tz`, `hora`, `recordatorio`, `idioma`).
 - **Files:** tabla `users (id, telegram_id, username, first_name, target_language, ui_language, timezone, reminder_enabled, reminder_time, created_at, last_seen_at, deleted_at)`.
 - **Tests:** `test_start_creates_user_once`, `test_start_existing_user_updates_last_seen`, `test_config_persists_timezone`, `test_duplicate_start_is_idempotent`.
 
@@ -78,3 +78,9 @@
 ## 9. Open Questions
 
 - ¿Permitir más de un usuario en fase 1? El modelo lo soporta, pero el bot puede filtrar por `ADMIN_TELEGRAM_ID` para uso personal. Recomendado: sí filtrar en fase 1.
+
+## 10. Notas de implementación (Fase 1)
+
+- `/config` usa argumentos de texto en vez de un menú de botones; la lista de opciones se muestra con `/config` sin argumentos.
+- `ensure_user` se ejecuta en cada interacción para refrescar `last_seen_at`; el alta es `INSERT ... ON CONFLICT DO NOTHING`.
+- Fase 1 acepta sólo chats privados (BR-04); los updates de grupos se ignoran.

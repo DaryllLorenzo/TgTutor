@@ -69,7 +69,7 @@
 ## 7. Observable Evidence and Tests
 
 - **Events:** `exercise_sent {exercise_id, type, skill}`, `exercise_attempted {exercise_id, correct, ms}`.
-- **CLI / API:** callbacks `ans:<exercise_id>:<option_id>`; texto libre como mensaje normal.
+- **CLI / API:** callbacks `ans:<exercise_id>:<índice>` y `done:<exercise_id>` (`multiple_select`); texto libre como mensaje normal.
 - **Files:** tablas `exercises`, `exercise_attempts (id, user_id, exercise_id, raw_answer, normalized_answer, is_correct, answered_at)`.
 - **Tests:** `test_mc_exactly_four_options`, `test_ms_requires_full_match`, `test_fill_blank_accepts_variants`, `test_free_text_normalization`, `test_attempt_before_card_update`.
 
@@ -82,3 +82,9 @@
 ## 9. Open Questions
 
 - ¿Timeout de respuesta en segundos? Fase 1: sin timeout por ejercicio; el lapse se marca a las 24 h (UC-002 4c).
+
+## 10. Notas de implementación (Fase 1)
+
+- El índice del callback se resuelve contra el `payload` que se envió al usuario; reordenar `opciones` en el `.md` no rompe nada. Las opciones se guardan siempre por texto en `exercises.payload`.
+- El ejercicio en curso (y la selección parcial de `multiple_select`) vive en `context.user_data`: Fase 1 corre una sola instancia del bot.
+- Se registran los eventos `exercise_sent` y `exercise_attempted`, además del `exercise_attempt` en BD, antes de llamar a UC-002.
