@@ -1,0 +1,138 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Los seis casos gramaticales
+Nivel: A1-A2
+Prerrequisitos: Sustantivos, adjetivos y pronombres personales
+Objetivo de aprendizaje: Identificar la función de cada caso y reconocer sus terminaciones en sustantivos y adjetivos.
+Ideas clave:
+- Nominativo = sujeto (Кто? Что?); genitivo = posesión o ausencia (Кого? Чего?).
+- Dativo = destinatario (Кому? Чему?); acusativo = objeto directo (Кого? Что?).
+- Instrumental = medio o compañía (Кем? Чем?); preposicional = lugar o tema (О ком? О чём?).
+- El adjetivo concuerda con el sustantivo en género, número y caso.
+===========================
+
+Russian cases
+
+¡Claro! Te voy a organizar los 6 casos gramaticales del ruso de una manera visual, sencilla y resumida, para que puedas utilizarlos como material de estudio y consultar las terminaciones sin tener que leer explicaciones demasiado largas.
+Primero, una aclaración: en ruso no solamente cambian los sustantivos (nouns) y los adjetivos (adjectives). También cambian:
+	•	Sustantivos (Nouns): стол, книга, окно.
+	•	Adjetivos (Adjectives): новый, новая, новое.
+	•	Pronombres (Pronouns): я, ты, он, она.
+	•	Numerales (Numerals): один, два, три.
+	•	Algunos participios: formas verbales que funcionan como adjetivos.
+Nos vamos a concentrar principalmente en sustantivos y adjetivos, que son los más importantes para empezar.
+1. Los 6 casos del ruso
+Caso	Nombre en ruso	¿Para qué se utiliza?
+1. Nominativo	Именительный	Sujeto. ¿Quién? ¿Qué?
+2. Genitivo	Родительный	Posesión, ausencia, cantidad. ¿De quién? ¿De qué?
+3. Dativo	Дательный	Destinatario. ¿A quién? ¿A qué?
+4. Acusativo	Винительный	Objeto directo. ¿A quién? ¿Qué?
+5. Instrumental	Творительный	Medio o compañía. ¿Con quién? ¿Con qué?
+6. Preposicional	Предложный	Lugar o tema. ¿Dónde? ¿Sobre qué?
+Una forma fácil de recordarlos:
+	•	Nominativo: quién hace algo.
+	•	Genitivo: de quién o de qué.
+	•	Dativo: a quién.
+	•	Acusativo: qué recibe la acción.
+	•	Instrumental: con qué o con quién.
+	•	Preposicional: dónde o sobre qué.
+2. Sustantivos (Nouns)
+Esta es la tabla principal. Las terminaciones pueden cambiar dependiendo del género y de si la palabra está en singular o plural.
+Para simplificar, utilizaremos las terminaciones más comunes de los sustantivos regulares.
+Leyenda: M = masculino, F = femenino, N = neutro.
+Caso	Singular M	Singular F	Singular N	Plural (todos)
+Nominativo	consonante	-а / -я	-о / -е	-ы / -и / -а / -я
+Genitivo	-а / -я	-ы / -и	-а / -я	-ов / -ей / ∅
+Dativo	-у / -ю	-е	-у / -ю	-ам / -ям
+Acusativo	= nominativo*	-у / -ю	= nominativo	= genitivo o nominativo*
+Instrumental	-ом / -ем	-ой / -ей	-ом / -ем	-ами / -ями
+Preposicional	-е	-е	-е	-ах / -ях
+En acusativo, los sustantivos masculinos cambian según sean animados o inanimados. En plural sucede algo parecido.
+Ejemplos para entenderlo:
+Caso	Masculino: стол (mesa)	Femenino: книга (libro)
+Nominativo	стол	книга
+Genitivo	стола	книги
+Dativo	столу	книге
+Acusativo	стол	книгу
+Instrumental	столом	книгой
+Preposicional	столе	книге
+Nota: las terminaciones ∅ significan que no se añade una terminación visible. Hay excepciones y patrones especiales, especialmente en los plurales.
+3. Adjetivos (Adjectives)
+Los adjetivos son un poquito más sistemáticos. Cambian según tres cosas:
+	•	El género del sustantivo.
+	•	Si es singular o plural.
+	•	El caso gramatical.
+Aquí tienes la tabla de las terminaciones más comunes de los adjetivos duros (como новый).
+Caso	Singular M	Singular F	Singular N	Plural (todos)
+Nominativo	-ый / -ой / -ий	-ая / -яя	-ое / -ее	-ые / -ие
+Genitivo	-ого / -его	-ой / -ей	-ого / -его	-ых / -их
+Dativo	-ому / -ему	-ой / -ей	-ому / -ему	-ым / -им
+Acusativo	-ый / -ого*	-ую / -юю	-ое / -ее	-ые / -ых*
+Instrumental	-ым / -им	-ой / -ей	-ым / -им	-ыми / -ими
+Preposicional	-ом / -ем	-ой / -ей	-ом / -ем	-ых / -их
+En acusativo, la terminación depende de si el sustantivo es animado o inanimado.
+Ejemplo con новый (nuevo):
+Caso	Masculino	Femenino	Neutro	Plural
+Nominativo	новый	новая	новое	новые
+Genitivo	нового	новой	нового	новых
+Dativo	новому	новой	новому	новым
+Acusativo	новый / нового	новую	новое	новые / новых
+Instrumental	новым	новой	новым	новыми
+Preposicional	новом	новой	новом	новых
+Un detalle importante: el adjetivo siempre concuerda con el sustantivo.
+Por ejemplo:
+	•	новый стол (mesa nueva)
+	•	новая книга (libro nuevo)
+	•	новое окно (ventana nueva)
+	•	новые книги (libros nuevos)
+4. Pronombres personales
+También es importante aprenderlos porque se utilizan constantemente y sus formas cambian bastante.
+Caso	Yo	Tú	Él	Ella
+Nominativo	я	ты	он	она
+Genitivo	меня	тебя	его	её
+Dativo	мне	тебе	ему	ей
+Acusativo	меня	тебя	его	её
+Instrumental	мной	тобой	им	ей
+Preposicional	мне	тебе	нём	ней
+Y algunos ejemplos:
+	•	Я студент. = Yo soy estudiante.
+	•	У меня есть книга. = Tengo un libro.
+	•	Дай мне книгу. = Dame el libro.
+5. Una pequeña guía para memorizar
+En lugar de intentar memorizar todas las terminaciones de golpe, te recomiendo aprender primero la función de cada caso.
+Los casos y sus preguntas clave
+1
+Nominativo
+Кто? Что? — ¿Quién? ¿Qué?
+2
+Genitivo
+Кого? Чего? — ¿De quién? ¿De qué?
+3
+Dativo
+Кому? Чему? — ¿A quién? ¿A qué?
+4
+Acusativo
+Кого? Что? — ¿A quién? ¿Qué?
+5
+Instrumental
+Кем? Чем? — ¿Con quién? ¿Con qué?
+6
+Preposicional
+О ком? О чём? — ¿Sobre quién? ¿Sobre qué?
+6. Practiquemos un poquito
+Te dejo tres preguntas para comprobar si entendiste la estructura. No hace falta que las respondas todas correctamente.
+	1.	¿Qué caso se utiliza para indicar posesión o ausencia?
+Nominativo
+Genitivo
+Instrumental
+	2.	¿Qué caso utilizas para decir «con un amigo» (с другом)?
+Dativo
+Acusativo
+Instrumental
+	3.	¿Qué caso responde a вопрос «Куда?» (¿Hacia dónde?) normalmente?
+Acusativo
+Preposicional
+Genitivo
+Comprobar respuestas
+Mi recomendación: estudia primero los sustantivos, después los adjetivos y finalmente los pronombres. No intentes memorizar las tres tablas al mismo tiempo.
+Lo más importante es que entiendas que el caso del sustantivo también determina cómo cambia el adjetivo que lo acompaña. Una vez que entiendas esa conexión, la gramática rusa empieza a tener mucha más lógica.

@@ -1,0 +1,74 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Género de los sustantivos
+Nivel: A1
+Prerrequisitos: Pronombres personales; nociones básicas de adjetivos
+Objetivo de aprendizaje: Distinguir los tres géneros y aplicar la concordancia con adjetivos, verbos en pasado y pronombres.
+Ideas clave:
+- Masculino: consonante, -й o -ь (con excepciones); femenino: -а, -я o -ь; neutro: -о, -е, -ё, -мя.
+- El adjetivo concuerda: новый стол, новая книга, новое окно, новые книги.
+- El pasado concuerda: он говорил, она говорила, они говорили.
+- El género determina las terminaciones de los casos; aprende el sustantivo siempre con su adjetivo.
+===========================
+
+Género de los sustantivos
+
+¡Claro! En ruso todos los sustantivos tienen género: masculino, femenino o neutro. No es un dato decorativo: de él dependen la terminación del adjetivo, la forma del verbo en pasado y el pronombre que debes usar.
+
+1. Los tres géneros de un vistazo
+Género	Terminación típica	Ejemplo	Significado
+Masculino	consonante, -й, -ь	стол / музей / день	mesa / museo / día
+Femenino	-а, -я, -ь	книга / земля / ночь	libro / tierra / noche
+Neutro	-о, -е, -ё, -мя	окно / море / копьё / время	ventana / mar / lanza / tiempo
+
+La regla rápida: si termina en consonante, suele ser masculino; si termina en -а o -я, femenino; si termina en -о o -е, neutro. Las terminaciones -ь y -мя son los casos especiales.
+
+2. Cómo influye el género en la frase
+El adjetivo siempre concuerda con el sustantivo:
+Sustantivo	Género	Adjetivo	Frase	Español
+стол	masculino	новый	новый стол	mesa nueva
+книга	femenino	новая	новая книга	libro nuevo
+окно	neutro	новое	новое окно	ventana nueva
+книги	plural	новые	новые книги	libros nuevos
+
+En el pasado, el verbo también «recuerda» el género:
+Pronombre	Ruso	Español
+он	говорил	él habló
+она	говорила	ella habló
+оно	говорило	ello habló
+они	говорили	ellos hablaron
+
+Y los pronombres son он (masculino), она (femenino), оно (neutro) y они (plural).
+
+3. Excepciones que conviene conocer desde ya
+	•	Los nombres en -а / -я pueden ser masculinos si son personas o parientes: дедушка (abuelo), дядя (tío), юноша (joven).
+	•	La terminación -ь no revela el género por sí sola: день (masculino), камень (masculino), ночь (femenino), любовь (femenino).
+	•	Los sustantivos en -ия son siempre femeninos: Россия, лекция, станция.
+	•	Los sustantivos en -мя son neutros: время, имя, знамя.
+
+4. Por qué debes aprenderlo ahora
+Porque el género es la puerta de entrada a los casos. Las terminaciones de genitivo, dativo, acusativo... cambian según el género y el número. Si sabes que книга es femenino, sabes que irá книги, книге, книгу. Y si sabes que окно es neutro, irá окна, окну.
+
+5. Mini ejercicio
+Adivina el género y escribe el adjetivo nuevo (новый / новая / новое):
+	1.	окно
+	2.	книга
+	3.	день
+	4.	ночь
+	5.	лекция
+	6.	дедушка
+	7.	время
+	8.	стол
+
+Soluciones
+	1.	окно — neutro — новое окно
+	2.	книга — femenino — новая книга
+	3.	день — masculino — новый день
+	4.	ночь — femenino — новая ночь
+	5.	лекция — femenino (terminación -ия) — новая лекция
+	6.	дедушка — masculino (excepción) — новый дедушка
+	7.	время — neutro (terminación -мя) — новое время
+	8.	стол — masculino — новый стол
+
+6. Mi consejo final
+No memorices el género como un dato aislado. Aprende siempre el sustantivo «acompañado»: новый стол, новая книга, новое окно. Cuando el adjetivo se vuelve automático, el género también lo es. Y cuando formes el plural, vuelve a aplicar la misma concordancia: новые столы, новые книги, новые окна.

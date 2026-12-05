@@ -1,0 +1,135 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Números: del 0 a las decenas de miles
+Nivel: A1
+Prerrequisitos: Ninguno
+Objetivo de aprendizaje: Contar, decir precios y formar números compuestos con miles.
+Ideas clave:
+- 11-19 terminan en -надцать; 20-99 = decena + unidad (двадцать один).
+- 100-900 tienen formas propias: сто, двести, триста, четыреста, пятьсот...
+- 1.000 = тысяча; 2-4 = тысячи; 5-20 = тысяч (con excepción de 11-14).
+- Los números compuestos van en orden: miles + centenas + decenas + unidades.
+===========================
+
+Números
+1. Números del 0 al 10
+Número	Ruso (cirílico)	Pronunciación aproximada
+0	ноль	nol
+1	один	adín
+2	два	dva
+3	три	tri
+4	четыре	chityre
+5	пять	piat
+6	шесть	shest
+7	семь	siem
+8	восемь	vósiem
+9	девять	diévit
+10	десять	désit
+2. Números del 11 al 20
+Regla: del 11 al 19 se utiliza una forma especial que suele terminar en -надцать (-nádtsat).
+Número	Ruso (cirílico)	Pronunciación aproximada
+11	одиннадцать	adínnatsat
+12	двенадцать	dvienátsat
+13	тринадцать	trinátsat
+14	четырнадцать	chityrnátsat
+15	пятнадцать	pitnátsat
+16	шестнадцать	shistnátsat
+17	семнадцать	simnátsat
+18	восемнадцать	vasimnátsat
+19	девятнадцать	divitnátsat
+20	двадцать	dvátsat
+3. Decenas del 20 al 100
+Regla: primero dices la decena y después la unidad. Se escribe todo junto, en una sola palabra.
+Número	Ruso (cirílico)	Pronunciación aproximada
+20	двадцать	dvátsat
+30	тридцать	trítsat
+40	сорок	sórok
+50	пятьдесят	piatdisiát
+60	шестьдесят	shistdisiát
+70	семьдесят	siemdisiát
+80	восемьдесят	vósiemdisiát
+90	девяносто	divinósta
+100	сто	sto
+Ejemplos de decenas + unidades
+Número	Ruso (cirílico)	Descomposición
+21	двадцать один	20 + 1
+23	двадцать три	20 + 3
+25	двадцать пять	20 + 5
+42	сорок два	40 + 2
+46	сорок шесть	40 + 6
+48	сорок восемь	40 + 8
+54	пятьдесят четыре	50 + 4
+67	шестьдесят семь	60 + 7
+78	семьдесят восемь	70 + 8
+99	девяносто девять	90 + 9
+4. Centenas del 100 al 900
+Regla: las centenas tienen formas propias. Después añades las decenas y las unidades siguiendo las reglas anteriores.
+Número	Ruso (cirílico)	Pronunciación aproximada
+100	сто	sto
+200	двести	dvésti
+300	триста	trísta
+400	четыреста	chityrésta
+500	пятьсот	piatsót
+600	шестьсот	shistsót
+700	семьсот	siemsót
+800	восемьсот	vósiemsot
+900	девятьсот	diévisot
+Ejemplos de centenas + decenas + unidades
+Número	Ruso (cirílico)	Descomposición
+101	сто один	100 + 1
+120	сто двадцать	100 + 20
+122	сто двадцать два	100 + 20 + 2
+241	двести сорок один	200 + 40 + 1
+240	двести сорок	200 + 40
+315	триста пятнадцать	300 + 15
+444	четыреста сорок четыре	400 + 40 + 4
+501	пятьсот один	500 + 1
+678	шестьсот семьдесят восемь	600 + 70 + 8
+999	девятьсот девяносто девять	900 + 90 + 9
+5. Miles: de 1.000 a 10.000
+Regla clave: para contar miles, cambia la forma de «mil» según el número que lo precede.
+Cantidad	Ruso (cirílico)	Regla
+1.000	тысяча	Forma base
+2.000	две тысячи	2 + тысячи
+3.000	три тысячи	3 + тысячи
+4.000	четыре тысячи	4 + тысячи
+5.000	пять тысяч	5 + тысяч
+6.000	шесть тысяч	6 + тысяч
+7.000	семь тысяч	7 + тысяч
+8.000	восемь тысяч	8 + тысяч
+9.000	девять тысяч	9 + тысяч
+10.000	десять тысяч	10 + тысяч
+El truco para recordar la terminación de «mil»:
+Número que precede a «mil»	Forma de «mil»	Ejemplos
+1	тысяча	одна тысяча
+2, 3, 4	тысячи	две тысячи, три тысячи, четыре тысячи
+5–20	тысяч	пять тысяч, десять тысяч
+21, 22, 23, 24…	Vuelve a aplicar la regla según la última cifra, salvo excepciones	двадцать одна тысяча, двадцать две тысячи
+25–30…	тысяч	двадцать пять тысяч, тридцать тысяч
+Importante: el número 11, y cualquier terminación entre 11 y 14, utiliza тысяч, aunque termine en 1, 2, 3 o 4. Por ejemplo, одиннадцать тысяч (11.000), двенадцать тысяч (12.000).
+6. Ejemplos prácticos con miles
+Regla general: miles + centenas + decenas + unidades. Se combinan en ese orden, normalmente separando las palabras con espacios.
+Número	Ruso (cirílico)	Descomposición
+1.200	одна тысяча двести	1.000 + 200
+1.201	одна тысяча двести один	1.000 + 200 + 1
+1.521	одна тысяча пятьсот двадцать один	1.000 + 500 + 20 + 1
+2.345	две тысячи триста сорок пять	2.000 + 300 + 40 + 5
+3.000	три тысячи	3.000
+4.441	четыре тысячи четыреста сорок один	4.000 + 400 + 40 + 1
+4.454	четыре тысячи четыреста пятьдесят четыре	4.000 + 400 + 50 + 4
+5.678	пять тысяч шестьсот семьдесят восемь	5.000 + 600 + 70 + 8
+10.002	десять тысяч два	10.000 + 2
+10.500	десять тысяч пятьсот	10.000 + 500
+22.850	двадцать две тысячи восемьсот пятьдесят	22.000 + 800 + 50
+300.200	триста тысяч двести	300.000 + 200
+7. Chuleta final: las reglas que necesitas recordar
+Si quieres decir…	Haz esto
+11–19	Aprende las formas especiales terminadas normalmente en -надцать
+21–99	Decena + unidad
+101–999	Centena + decena + unidad
+1.000	тысяча
+2.000–4.000	Número + тысячи
+5.000–20.000	Número + тысяч
+21.000–24.000	Número + тысяча / тысячи, según las últimas cifras y la excepción de 11–14
+25.000 en adelante	Aplica la misma regla de las terminaciones: 1 → тысяча; 2–4 → тысячи; 5–9 y 0 → тысяч; 11–14 → тысяч
+Números compuestos	Miles + centenas + decenas + unidades, en ese orden

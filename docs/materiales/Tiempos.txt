@@ -1,0 +1,194 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Tiempos verbales: presente, pasado y futuro
+Nivel: A1-A2
+Prerrequisitos: Formas personales de los verbos
+Objetivo de aprendizaje: Reconocer y conjugar los tres tiempos con las seis personas.
+Ideas clave:
+- Presente: dos conjugaciones (-ю/-ешь/-ет y -ю/-ишь/-ит, entre otras).
+- Pasado: -л / -ла / -ло / -ли según género y número; no varía por persona.
+- Futuro compuesto: буду + infinitivo; futuro simple: terminación en -у/-ишь para verbos perfectivos.
+- Быть se omite en presente: Я студент; en pasado era был/была; en futuro буду.
+===========================
+
+Tiempos
+
+¡Claro! Y tienes razón: el pasado y el futuro en ruso son bastante sistemáticos cuando entiendes cómo funcionan. Lo importante es que aprendas los patrones, no que memorices cada verbo de manera aislada.
+Te voy a preparar una guía para memorizar, organizada por presente, pasado y futuro, con las seis personas.
+Primero, una diferencia fundamental:
+	•	Presente: el verbo cambia según la persona.
+	•	Pasado: el verbo cambia según el género y el número.
+	•	Futuro: puede construirse de dos maneras, dependiendo del tipo de verbo.
+1. Presente: las conjugaciones personales
+En ruso hay dos grandes modelos de conjugación. Te recomiendo aprenderlos como plantillas.
+Primera conjugación
+Ejemplo: работать (trabajar).
+Persona	Ruso	Español
+Я	работаю	Yo trabajo
+Ты	работаешь	Tú trabajas
+Он / Она	работает	Él / Ella trabaja
+Мы	работаем	Nosotros trabajamos
+Вы	работаете	Ustedes trabajan
+Они	работают	Ellos trabajan
+Terminaciones que debes memorizar:
+	•	Я → ю / у
+	•	Ты → ешь
+	•	Он / Она → ет
+	•	Мы → ем
+	•	Вы → ете
+	•	Они → ют / ут
+Segunda conjugación
+Ejemplo: говорить (hablar).
+Persona	Ruso	Español
+Я	говорю	Yo hablo
+Ты	говоришь	Tú hablas
+Он / Она	говорит	Él / Ella habla
+Мы	говорим	Nosotros hablamos
+Вы	говорите	Ustedes hablan
+Они	говорят	Ellos hablan
+Terminaciones que debes memorizar:
+	•	Я → ю / у
+	•	Ты → ишь
+	•	Он / Она → ит
+	•	Мы → им
+	•	Вы → ите
+	•	Они → ят / ат
+Nota: las terminaciones exactas dependen de la raíz y de algunas reglas ortográficas. Hay verbos irregulares que tendrás que aprender individualmente.
+2. Pasado: mucho más sencillo
+Aquí viene lo interesante: en ruso el pasado no tiene seis conjugaciones diferentes.
+Se construye generalmente quitando -ть del infinitivo y añadiendo:
+Género / número	Terminación	Ejemplo: работать
+Masculino	-л	работал
+Femenino	-ла	работала
+Neutro	-ло	работало
+Plural	-ли	работали
+Por ejemplo, con говорить (hablar):
+Persona	Ruso	Español
+Я (hombre)	говорил	Yo hablaba / hablé
+Я (mujer)	говорила	Yo hablaba / hablé
+Ты (hombre)	говорил	Tú hablabas / hablaste
+Ты (mujer)	говорила	Tú hablabas / hablaste
+Он	говорил	Él hablaba
+Она	говорила	Ella hablaba
+Мы	говорили	Nosotros hablábamos
+Вы	говорили	Ustedes hablaban
+Они	говорили	Ellos hablaban
+Regla para memorizar:
+	•	Hombre: -л
+	•	Mujer: -ла
+	•	Neutro: -ло
+	•	Plural: -ли
+No importa si dices «yo», «tú» o «él»: lo que importa es el género del sujeto.
+3. Futuro: hay dos formas
+Esta es la parte que debes entender bien.
+En ruso hay dos maneras de expresar el futuro.
+A. Futuro compuesto: буду + infinitivo
+Se utiliza principalmente con verbos imperfectivos, cuando hablamos de una actividad, un proceso o algo que haremos habitualmente.
+Ejemplo: работать (trabajar).
+Persona	Ruso	Español
+Я	буду работать	Yo trabajaré
+Ты	будешь работать	Tú trabajarás
+Он / Она	будет работать	Él / Ella trabajará
+Мы	будем работать	Nosotros trabajaremos
+Вы	будете работать	Ustedes trabajarán
+Они	будут работать	Ellos trabajarán
+Memoriza estas seis formas de БЫТЬ:
+Persona	Futuro
+Я	буду
+Ты	будешь
+Он / Она	будет
+Мы	будем
+Вы	будете
+Они	будут
+Después simplemente añades el infinitivo.
+Ejemplos:
+	•	Я буду учиться. — Estudiaré.
+	•	Ты будешь работать. — Trabajarás.
+	•	Мы будем говорить. — Hablaremos.
+	•	Они будут читать. — Ellos leerán.
+B. Futuro simple: una sola palabra
+Se utiliza con verbos perfectivos, cuando hablamos de una acción que se completará o conseguirá un resultado.
+Por ejemplo, у́чить (estudiar/aprender, imperfectivo) y вы́учить (aprender completamente, perfectivo).
+Ejemplo: выучить.
+Persona	Ruso	Español
+Я	выучу	Aprenderé
+Ты	выучишь	Aprenderás
+Он / Она	выучит	Aprenderá
+Мы	выучим	Aprenderemos
+Вы	выучите	Aprenderán
+Они	выучат	Aprenderán
+Otros ejemplos:
+	•	Я куплю машину. — Compraré un coche.
+	•	Я прочитаю книгу. — Leeré el libro (hasta terminarlo).
+	•	Я сделаю это. — Haré esto (lo completaré).
+La diferencia fundamental:
+	•	Я буду читать. — Estaré leyendo / Leeré (actividad).
+	•	Я прочитаю. — Leeré hasta terminarlo (resultado).
+No todos los verbos siguen exactamente las mismas terminaciones, pero este patrón te servirá para muchos.
+4. Tabla resumen: los tres tiempos
+Aquí tienes una tabla que puedes utilizar como referencia para memorizar.
+Tiempo	Masculino / yo	Femenino / yo	Nosotros
+Presente (работать)	работаю	работаю	работаем
+Pasado (работать)	работал	работала	работали
+Futuro (работать)	буду работать	буду работать	будем работать
+Y con говорить:
+Tiempo	Masculino / yo	Femenino / yo	Nosotros
+Presente	говорю	говорю	говорим
+Pasado	говорил	говорила	говорили
+Futuro	буду говорить	буду говорить	будем говорить
+Fíjate en algo: en presente y futuro no cambia el verbo por el género de quien habla. En pasado sí.
+5. Verbos que te recomiendo memorizar en los tres tiempos
+Estos son 12 verbos muy útiles para practicar los patrones:
+Infinitivo	Presente (Я)	Pasado (Я, hombre)	Futuro (Я)
+Работать — trabajar	работаю	работал	буду работать
+Говорить — hablar	говорю	говорил	буду говорить
+Читать — leer	читаю	читал	буду читать
+Писать — escribir	пишу	писал	буду писать
+Учиться — estudiar	учусь	учился	буду учиться
+Жить — vivir	живу	жил	буду жить
+Любить — amar	люблю	любил	буду любить
+Смотреть — mirar	смотрю	смотрел	буду смотреть
+Слушать — escuchar	слушаю	слушал	буду слушать
+Думать — pensar	думаю	думал	буду думать
+Покупать — comprar	покупаю	покупал	буду покупать
+Делать — hacer	делаю	делал	буду делать
+En la columna de pasado he utilizado la forma masculina. Para la femenina, cambia generalmente -л por -ла.
+6. Una excepción importante: el verbo ser/estar (БЫТЬ)
+Este verbo merece aprenderse por separado.
+Tiempo	Ruso	Español
+Presente	Я студент	Soy estudiante
+Pasado masculino	Я был	Yo fui / estaba
+Pasado femenino	Я была	Yo fui / estaba
+Pasado plural	Мы были	Nosotros fuimos / estábamos
+Futuro	Я буду	Yo seré / estaré
+En presente, normalmente no utilizas быть como verbo independiente.
+7. Lo que debes llevarte memorizado
+Tu chuleta de los tiempos rusos
+PRESENTE
+Dos modelos principales de conjugación:
+	•	Я говорю
+	•	Ты говоришь
+	•	Он говорит
+	•	Мы говорим
+	•	Вы говорите
+	•	Они говорят
+PASADO
+Cuatro terminaciones:
+	•	Masculino: -л
+	•	Femenino: -ла
+	•	Neutro: -ло
+	•	Plural: -ли
+FUTURO COMPUESTO
+Seis formas de быть:
+	•	Буду
+	•	Будешь
+	•	Будет
+	•	Будем
+	•	Будете
+	•	Будут
++ infinitivo del verbo.
+FUTURO SIMPLE
+Conjugación del verbo perfectivo: por ejemplo, я прочитаю.
+Una última cosa muy importante: el ruso tiene dos aspectos verbales: imperfectivo y perfectivo. No es exactamente lo mismo que presente y pasado. Por ejemplo, читать (leer, actividad) y прочитать (leer hasta terminar). Los verbos perfectivos normalmente no tienen un presente con significado de presente: su forma de presente expresa futuro.
+Mi recomendación es que primero memorices las conjugaciones que te he puesto y después estudies los pares imperfectivo/perfectivo. Así no mezclas demasiadas reglas al mismo tiempo.
+Con estas estructuras ya tendrás una base bastante sólida para empezar a construir frases en ruso en los tres tiempos.

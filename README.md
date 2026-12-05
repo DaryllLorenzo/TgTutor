@@ -1,24 +1,64 @@
 # tg-tutor
 
-Bot de Telegram para estudiar ruso (specs en `docs/specs/`).
+Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con recordatorio diario, repetición espaciada y gamificación. **Fase 1 sin IA**: el contenido y los ejercicios son fijos.
 
-## Setup
+## Stack
+
+- Python 3.14 + `python-telegram-bot` (modo polling)
+- Neon Postgres: `DATABASE_URL`
+- Render Web Service (free) en `https://tgtutor-1.onrender.com`
+- GitHub Actions: cron de recordatorio y keep-alive
+- `uv` para dependencias y entorno
+
+## Fase 1: qué se cubre
+
+1. **Recordatorio diario** — a las 07:00 local (configurable por usuario) llega un mensaje con el plan del día y un ejercicio de calentamiento. Si ya estudiaste, no se envía el plan.
+2. **Plan de 5 bloques** — conjugación, casos, verbos, vocabulario y oraciones. Cinco bloques de 5 minutos.
+3. **Repetición espaciada** — cada respuesta actualiza una tarjeta: correcto alarga el intervalo, incorrecto lo reinicia a 1 día. "Lo que toca hoy" se ordena por fecha de repaso.
+4. **Usuarios y ajustes** — `/start` registra al usuario; `/config` ajusta zona horaria, hora del recordatorio e idioma de la interfaz.
+5. **Idioma objetivo** — fase 1 solo ruso (`ru`), con la estructura preparada para agregar más idiomas sin mezclar contenido ni perder progreso.
+6. **Ejercicios** — cuatro tipos: `fill_blank`, `multiple_choice`, `multiple_select` y `free_text` con comparación normalizada (sin IA).
+7. **Gamificación** — XP por respuesta correcta, niveles por skill, racha actual y máxima, días practicados y `/perfil`.
+
+### Materiales de estudio (`docs/materiales/`)
+
+Guías de consulta en texto plano: género, plural, casos gramaticales, números, tiempos verbales, formas personales, "to have" (`У меня есть`), compras, localizaciones, estructuras frecuentes y repaso general. Todas empiezan con una ficha de aprendizaje homogénea; índice en `INDICE.txt`.
+
+## Fase 2: NO incluido
+
+**La IA es de 2da fase.** Queda afuera: corrección con IA de respuestas libres, generación dinámica de ejercicios, planes adaptativos por comportamiento, traducción automática y recordatorios inteligentes. Tampoco entran en fase 1: audio/pronunciación, insignias, ranking, multiidioma real ni login web.
+
+## Estructura
+
+```
+bot.py                  /start, /health y /cron/reminder
+db.py                   conexión a Neon con psycopg
+docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
+docs/materiales/        guías de estudio + INDICE.txt
+.github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
+```
+
+## Setup y prueba
 
 ```bash
 uv sync
 ```
 
-Copiar las variables de Neon a `.env` (`DATABASE_URL`, etc.) y agregar:
+`.env` (no versionado):
 
 ```
+DATABASE_URL=postgresql://...
 TELEGRAM_BOT_TOKEN=123456:ABC...
+CRON_SECRET=...
 ```
-
-## Probar la conexión
 
 ```bash
 uv run python db.py   # SELECT version() en Neon
-uv run python bot.py  # polling; escribir /start al bot
+uv run python bot.py  # polling; /start al bot
 ```
 
-El `/start` responde con el estado de la conexión a Neon.
+En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como variables de entorno. En GitHub Actions, `CRON_SECRET` con el mismo valor.
+
+## Estado actual
+
+Funcionan `/start` (con estado de Neon), `/health` y `/cron/reminder` con validación de secreto. El envío real del recordatorio del UC-001 todavía está pendiente: hoy el endpoint responde `sent: 0`.

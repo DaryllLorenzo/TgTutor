@@ -1,0 +1,18 @@
+Índice de materiales - ruso (ru)
+
+Convención: todas las guías .txt empiezan con una ficha "=== FICHA DE APRENDIZAJE ==="
+con: Idioma objetivo, Tema, Nivel, Prerrequisitos, Objetivo de aprendizaje e Ideas clave.
+El contenido original de cada guía se conserva debajo de la ficha.
+
+Archivo	Tema	Nivel	Prerrequisitos	Objetivo de aprendizaje
+Casos gramaticales.txt	Los seis casos gramaticales	A1-A2	Sustantivos, adjetivos y pronombres personales	Identificar la función de cada caso y reconocer sus terminaciones en sustantivos y adjetivos.
+Compras.txt	Compras, precios y restaurantes	A1	Números y expresiones de cantidad	Preguntar precios, pedir en una cafetería o restaurante y pagar en rublos.
+Estructuras frecuentes.txt	Estructuras y patrones frecuentes	A2	Formas personales de los verbos y casos básicos	Combinar patrones reutilizables para expresar opiniones, dudas y contrastes.
+Formas personales.txt	Conjugación: formas personales de los verbos	A1	Pronombres personales (я, ты, он, она, мы, вы, они)	Conjugar verbos frecuentes en presente, pasado y futuro.
+Género.txt	Género de los sustantivos	A1	Pronombres personales; nociones básicas de adjetivos	Distinguir los tres géneros y aplicar la concordancia con adjetivos, verbos en pasado y pronombres.
+Localizaciones.txt	Localizaciones y cómo pedir direcciones	A1	Casos dativo y preposicional, verbos de movimiento	Preguntar dónde está un lugar, entender indicaciones y usar el transporte público.
+Números.txt	Números: del 0 a las decenas de miles	A1	Ninguno	Contar, decir precios y formar números compuestos con miles.
+Plural.txt	Cómo formar el plural de los sustantivos	A1	Género de los sustantivos; terminaciones básicas de los casos	Formar el plural correctamente según el género y la terminación, y ajustar adjetivos y verbos en la frase.
+Repaso general.txt	Repaso general de estructuras esenciales	A1-A2	Verbos, casos y estructuras de posesión	Repasar y automatizar las estructuras más usadas en la comunicación diaria.
+Tiempos.txt	Tiempos verbales: presente, pasado y futuro	A1-A2	Formas personales de los verbos	Reconocer y conjugar los tres tiempos con las seis personas.
+To have.txt	Expresar posesión: У меня есть	A1	Pronombres personales y caso genitivo	Expresar posesión y ausencia con la estructura У меня есть / У меня нет.

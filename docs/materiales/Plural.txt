@@ -1,0 +1,88 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Cómo formar el plural de los sustantivos
+Nivel: A1
+Prerrequisitos: Género de los sustantivos; terminaciones básicas de los casos
+Objetivo de aprendizaje: Formar el plural correctamente según el género y la terminación, y ajustar adjetivos y verbos en la frase.
+Ideas clave:
+- Consonante dura + ы; consonante blanda, -й o -ь → -и; -а → -ы; -я → -и; -о → -а; -е → -я; -мя → -мена.
+- Después de г, к, х, ж, ш, ч, щ se escribe -и, nunca -ы (книга → книги).
+- El plural arrastra concordancia: новые столы, новые книги, новые окна; ellos → они говорили.
+- Los plurales irregulares (человек → люди, ребёнок → дети) se memorizan aparte.
+===========================
+
+Cómo formar el plural
+
+¡Claro! En ruso el plural no se forma añadiendo una sola terminación. Depende del género, de la terminación del singular y de la consonante anterior. La buena noticia es que con unas pocas reglas cubres la gran mayoría de los sustantivos.
+
+1. La tabla básica
+Terminación del singular	Cambio	Ejemplo	Significado
+consonante dura (masculino)	se añade -ы	стол → столы	mesa → mesas
+consonante blanda, -й o -ь (masculino)	se cambia por -и	музей → музеи, день → дни	museo → museos, día → días
+-а (femenino)	se cambia por -ы	машина → машины	coche → coches
+-я (femenino)	se cambia por -и	земля → земли	tierra → tierras
+-ь (femenino)	se cambia por -и	ночь → ночи	noche → noches
+-о (neutro)	se cambia por -а	окно → окна	ventana → ventanas
+-е (neutro)	se cambia por -я	море → моря	mar → mares
+-мя (neutro)	se cambia por -мена	время → времена	tiempo → tiempos
+
+Fíjate en la lógica: masculinos y femeninos comparten las terminaciones -ы / -и, mientras que los neutros se distinguen con -а / -я.
+
+2. El detalle de las consonantes especiales
+Después de г, к, х, ж, ш, ч y щ no se escribe -ы, sino -и:
+	•	книга → книги (libro → libros)
+	•	рука → руки (mano → manos)
+	•	муха → мухи (mosca → moscas)
+	•	задача → задачи (tarea → tareas)
+	•	нож → ножи (cuchillo → cuchillos)
+	•	плащ → плащи (gabardina → gabardinas)
+
+Es la misma razón por la que книга da книги y no «книгы».
+
+3. Plurales irregulares que vale la pena memorizar
+Singular	Plural	Español
+человек	люди	persona / personas
+ребёнок	дети	niño / niños
+мать	матери	madre / madres
+дочь	дочери	hija / hijas
+брат	братья	hermano / hermanos
+друг	друзья	amigo / amigos
+край	края	frontera / regiones
+
+4. El plural arrastra todo lo demás
+Cuando el sustantivo pasa a plural, el adjetivo y el verbo también cambian:
+Singular	Plural
+новый стол	новые столы
+новая книга	новые книги
+новое окно	новые окна
+он говорил	они говорили
+
+Además, en plural cambian las terminaciones de los casos: nominativo -ы / -и / -а / -я, genitivo -ов / -ей / ∅, dativo -ам / -ям, instrumental -ами / -ями, preposicional -ах / -ях. Si necesitas la tabla completa, mira «Casos gramaticales.txt».
+
+5. Mini ejercicio
+Forma el plural de estas palabras:
+	1.	стол
+	2.	книга
+	3.	окно
+	4.	день
+	5.	ночь
+	6.	машина
+	7.	музей
+	8.	время
+	9.	человек
+	10.	рука
+
+Soluciones
+	1.	стол → столы
+	2.	книга → книги (después de г va -и)
+	3.	окно → окна
+	4.	день → дни
+	5.	ночь → ночи
+	6.	машина → машины
+	7.	музей → музеи
+	8.	время → времена
+	9.	человек → люди (irregular)
+	10.	рука → руки (después de к va -и)
+
+6. Mi consejo final
+Aprende el plural junto con el género y con el adjetivo, no como una regla suelta: новый стол → новые столы, новая книга → новые книги, новое окно → новые окна. Cuando el plural te salga sin pensar, los casos te van a resultar mucho más fáciles, porque la mayoría de sus terminaciones se construyen sobre esa forma plural.
