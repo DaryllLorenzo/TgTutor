@@ -12,6 +12,7 @@ Arrancar:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import random
 import re
@@ -63,7 +64,9 @@ DAILY_GOAL = int(os.environ.get("DAILY_GOAL", "10"))
 ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
 VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
+TEST_AUDIO = os.environ.get("TEST_AUDIO", "").strip().lower() == "true"
 REPO_ROOT = Path(__file__).resolve().parent
+logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -126,6 +129,20 @@ async def maybe_send_voice(
         return
     await message.reply_voice(voice=InputFile(path), caption=f"💬 {choice['es']}")
     log_voice_sent(user_id, choice["id"])
+
+
+async def send_test_audio(update: Update) -> None:
+    """TEST_AUDIO=true: manda un audio al hacer /start (para probar sin esperar)."""
+    voices = active_voices()
+    if not voices:
+        return
+    choice = random.choice(voices)
+    path = REPO_ROOT / choice["audio_path"]
+    if not path.exists():
+        return
+    await update.effective_message.reply_voice(
+        voice=InputFile(path), caption=f"💬 {choice['es']}"
+    )
 
 
 def menu_markup() -> InlineKeyboardMarkup:
@@ -222,6 +239,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "Elige qué quieres hacer:",
         reply_markup=menu_markup(),
     )
+    if TEST_AUDIO:
+        await send_test_audio(update)
 
 
 async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -394,6 +413,11 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await finish_answer(update, context, "text", update.message.text or "")
 
 
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Evita el traceback enorme cuando Telegram devuelve un error (p. ej. Conflict)."""
+    logger.warning("Telegram error: %s", context.error)
+
+
 def build_app() -> Application:
     app = ApplicationBuilder().token(os.environ["TELEGRAM_BOT_TOKEN"]).build()
     app.add_handler(CommandHandler("start", start))
@@ -404,6 +428,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("escribir", escribir_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
+    app.add_error_handler(on_error)
     return app
 
 
@@ -450,7 +475,7 @@ def serve_health() -> None:
 
 def main() -> None:
     threading.Thread(target=serve_health, daemon=True).start()
-    build_app().run_polling()
+    build_app().run_polling(drop_pending_updates=True)
 
 
 if __name__ == "__main__":

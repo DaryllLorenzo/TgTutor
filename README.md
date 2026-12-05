@@ -73,6 +73,10 @@ psql "$DATABASE_URL" -f build/voices.sql            # 15 voces de Любава (
 
 Se envían de vez en cuando, con `VOICE_BASE_CHANCE` (default `0.03`) y un descanso mínimo de `VOICE_COOLDOWN_DAYS` (default `7`, aprox. una vez por semana). La categoría depende del contexto: `excellent`, `encouragement`, `welcome_back`, `normal` o `progress`. Textos, traducciones, pesos y audio están documentados en `voices/Любава/Любава.md`.
 
+Para probar sin esperar, poné `TEST_AUDIO=true`: `/start` envía un audio de inmediato. Si es `false` o no existe, no hace nada.
+
+> Un solo bot activo a la vez: si el bot local está corriendo mientras Render también hace polling, Telegram devuelve `Conflict`. Pará el proceso local o usá `TEST_AUDIO=true` sólo en una instancia.
+
 ## Setup y prueba
 
 ```bash
@@ -89,6 +93,7 @@ ADMIN_TELEGRAM_ID=123456789
 DAILY_GOAL=10
 VOICE_BASE_CHANCE=0.03
 VOICE_COOLDOWN_DAYS=7
+TEST_AUDIO=false
 ```
 
 ```bash
