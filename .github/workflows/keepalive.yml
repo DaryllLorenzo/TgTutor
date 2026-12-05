@@ -1,7 +1,9 @@
 name: keepalive
 on:
   schedule:
-    - cron: '*/14 * * * *'   # Render Free duerme tras 15 min de inactividad
+    # 09:00-13:00 UTC = 04:00-08:00 America/Bogota (UTC-5).
+    # Fuera de ese rango Render Free duerme y no consume horas.
+    - cron: '*/14 9-12 * * *'
   workflow_dispatch:
 jobs:
   ping:
