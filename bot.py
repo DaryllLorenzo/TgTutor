@@ -5,6 +5,7 @@ Arrancar:
     uv run python bot.py
 """
 
+import json
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,12 +43,35 @@ def build_app() -> Application:
 
 
 class HealthHandler(BaseHTTPRequestHandler):
-    """Endpoint mínimo para el health check de Render."""
+    """Health check de Render + disparador del cron (UC-001)."""
+
+    def _json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self) -> None:
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"ok")
+        if self.path == "/health":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+        else:
+            self.send_error(404)
+
+    def do_POST(self) -> None:
+        if self.path != "/cron/reminder":
+            self.send_error(404)
+            return
+        expected = os.environ.get("CRON_SECRET")
+        header = self.headers.get("Authorization", "")
+        if not expected or header != f"Bearer {expected}":
+            self._json(401, {"ok": False, "error": "unauthorized"})
+            return
+        # TODO UC-001: armar el plan del día y enviar el recordatorio.
+        self._json(200, {"ok": True, "sent": 0, "note": "reminder logic pending"})
 
     def log_message(self, format: str, *args: object) -> None:
         pass

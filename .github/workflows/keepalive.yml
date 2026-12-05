@@ -1,0 +1,15 @@
+name: keepalive
+on:
+  schedule:
+    - cron: '*/14 * * * *'   # Render Free duerme tras 15 min de inactividad
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Despertar Render
+        run: |
+          curl --fail --show-error --silent \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            --max-time 60 \
+            https://tgtutor-1.onrender.com/health

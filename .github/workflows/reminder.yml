@@ -12,5 +12,5 @@ jobs:
           curl --fail --show-error \
             --retry 2 --retry-delay 15 --retry-all-errors \
             --max-time 90 \
-            -X POST "${{ secrets.BOT_BASE_URL }}/cron/reminder" \
+            -X POST "${{ secrets.BOT_BASE_URL || 'https://tgtutor-1.onrender.com' }}/cron/reminder" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
