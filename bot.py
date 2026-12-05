@@ -67,6 +67,7 @@ from repositories import (
 load_dotenv()
 
 DAILY_GOAL = int(os.environ.get("DAILY_GOAL", "10"))
+DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "15"))
 ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
 VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
@@ -166,6 +167,17 @@ def menu_markup() -> InlineKeyboardMarkup:
 
 async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
     user = ensure_user(update)
+    progress = daily_progress(user["id"])
+    if progress["total"] >= DAILY_LIMIT:
+        text = (
+            f"✅ Ya practicaste suficiente por hoy "
+            f"({progress['total']}/{DAILY_LIMIT}). Descansa ❤️"
+        )
+        if update.callback_query:
+            await update.callback_query.edit_message_text(text)
+        else:
+            await update.message.reply_text(text)
+        return
     exercise = select_exercise(user["id"], skill=skill, lang=user["target_language"])
     if exercise is None:
         text = "No hay ejercicios disponibles para ese idioma/skill."
@@ -388,9 +400,11 @@ async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     user = ensure_user(update)
     progress = daily_progress(user["id"])
     remaining = max(0, DAILY_GOAL - progress["total"])
+    cap = " (alcanzado ✅)" if progress["total"] >= DAILY_LIMIT else ""
     await update.message.reply_text(
         f"📊 Progreso de hoy\n"
         f"Preguntas: {progress['total']}/{DAILY_GOAL} (faltan {remaining})\n"
+        f"🚦 Tope diario: {progress['total']}/{DAILY_LIMIT}{cap}\n"
         f"✅ Bien: {progress['correct']}\n"
         f"❌ Mal: {progress['wrong']}"
     )

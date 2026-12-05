@@ -63,6 +63,8 @@ Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u ora
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
+El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `15`): al alcanzarlo el bot responde "Ya practicaste suficiente por hoy. Descansa ❤️" y no envía más ejercicios ese día. Se ajusta sólo con la variable de entorno, sin tocar código.
+
 ## Pipeline de ejercicios
 
 Un `.md` = un set; un heading `## <id>` = un ejercicio. El ID es estable y nunca se cambia.
@@ -103,6 +105,7 @@ TELEGRAM_BOT_TOKEN=123456:ABC...
 CRON_SECRET=...
 ADMIN_TELEGRAM_ID=123456789
 DAILY_GOAL=10
+DAILY_LIMIT=15
 VOICE_BASE_CHANCE=0.03
 VOICE_COOLDOWN_DAYS=7
 TEST_AUDIO=false
