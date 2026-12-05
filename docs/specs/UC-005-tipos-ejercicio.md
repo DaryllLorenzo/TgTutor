@@ -90,4 +90,4 @@
 - Se registran los eventos `exercise_sent` y `exercise_attempted`, además del `exercise_attempt` en BD, antes de llamar a UC-002.
 - La `pista` del frontmatter **no** se muestra en el ejercicio: se pide con el botón `hint:<id>` (callback). El campo sigue siendo opcional y se guarda en `payload`.
 - Un ejercicio ya respondido en la fecha local del usuario no se vuelve a seleccionar ese día (además de la regla BR-05 de UC-002).
-- Cada respuesta muestra progreso diario: total sobre `DAILY_GOAL` (default 10), correctas e incorrectas; también disponible con `/progreso`.
+- Cada respuesta muestra progreso diario: total sobre `DAILY_LIMIT` (tope diario, default 15), correctas e incorrectas; también disponible con `/progreso`.

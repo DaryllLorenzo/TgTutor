@@ -66,7 +66,6 @@ from repositories import (
 
 load_dotenv()
 
-DAILY_GOAL = int(os.environ.get("DAILY_GOAL", "10"))
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "15"))
 ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
@@ -232,9 +231,9 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     if level_now > level_before:
         text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
     progress = daily_progress(user["id"])
-    remaining = max(0, DAILY_GOAL - progress["total"])
+    remaining = max(0, DAILY_LIMIT - progress["total"])
     text += (
-        f"\n\n📊 Hoy: {progress['total']}/{DAILY_GOAL} · "
+        f"\n\n📊 Hoy: {progress['total']}/{DAILY_LIMIT} · "
         f"✅ {progress['correct']} · ❌ {progress['wrong']} · faltan {remaining}"
     )
     by_skill = {row["skill"]: row for row in skill_breakdown(user["id"], today=True)}
@@ -399,12 +398,11 @@ async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
     user = ensure_user(update)
     progress = daily_progress(user["id"])
-    remaining = max(0, DAILY_GOAL - progress["total"])
+    remaining = max(0, DAILY_LIMIT - progress["total"])
     cap = " (alcanzado ✅)" if progress["total"] >= DAILY_LIMIT else ""
     await update.message.reply_text(
         f"📊 Progreso de hoy\n"
-        f"Preguntas: {progress['total']}/{DAILY_GOAL} (faltan {remaining})\n"
-        f"🚦 Tope diario: {progress['total']}/{DAILY_LIMIT}{cap}\n"
+        f"Preguntas: {progress['total']}/{DAILY_LIMIT} (faltan {remaining}){cap}\n"
         f"✅ Bien: {progress['correct']}\n"
         f"❌ Mal: {progress['wrong']}"
     )
