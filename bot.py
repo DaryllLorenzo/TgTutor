@@ -32,13 +32,20 @@ from telegram.ext import (
 )
 
 from practice import build_feedback, evaluate, format_exercise, select_exercise
+from reminder import send_daily_reminders
+from writing import format_task, pick_task
 from repositories import (
     daily_progress,
     get_or_create_user,
     insert_attempt,
+    level_for,
     log_event,
+    profile_stats,
     review_card,
+    save_writing,
+    skill_breakdown,
     update_user_settings,
+    writing_history,
 )
 
 load_dotenv()
@@ -106,7 +113,7 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     correct, raw_answer, normalized = evaluate(
         exercise, raw, kind, selected=pending.get("selected") if kind == "done" else None
     )
-    insert_attempt(user["id"], exercise["id"], raw_answer, normalized, correct)
+    insert_attempt(user["id"], exercise["id"], exercise["skill"], raw_answer, normalized, correct)
     card = review_card(user["id"], exercise["id"], correct)  # BR-07: después del intento
     log_event("exercise_attempted", user["id"], {
         "exercise_id": exercise["id"], "correct": correct,
@@ -119,6 +126,12 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     text += (
         f"\n\n📊 Hoy: {progress['total']}/{DAILY_GOAL} · "
         f"✅ {progress['correct']} · ❌ {progress['wrong']} · faltan {remaining}"
+    )
+    by_skill = {row["skill"]: row for row in skill_breakdown(user["id"], today=True)}
+    own = by_skill.get(exercise["skill"], {"total": 0, "correct": 0, "wrong": 0})
+    text += (
+        f"\n📚 {exercise['skill']}: {own['total']} hoy "
+        f"(✅ {own['correct']} / ❌ {own['wrong']})"
     )
     markup = InlineKeyboardMarkup([
         [InlineKeyboardButton("Siguiente ➡️", callback_data=f"next:{exercise['skill']}")]
@@ -183,6 +196,36 @@ async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.message.reply_text("Valor inválido. Escribe /config para ver las opciones.")
         return
     await update.message.reply_text("✅ Guardado.\n\n" + config_help(user))
+
+
+async def perfil_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update) or not is_allowed(update):
+        return
+    user = ensure_user(update)
+    stats = profile_stats(user["id"])
+    level = level_for(stats["xp_total"])
+    lines = [
+        f"👤 Perfil — Nivel {level} · {stats['xp_total']} XP",
+        f"🔥 Racha: {stats['current_streak']} días (máx. {stats['longest_streak']})",
+        f"📅 Días practicados: {stats['days_practiced']} · Ejercicios: {stats['total_attempts']}",
+        f"✍️ Textos guardados: {stats['writing_count']}",
+        "",
+        "Por skill:",
+    ]
+    if stats["skills"]:
+        for row in stats["skills"]:
+            lines.append(f"· {row['skill']}: N{row['level']} ({row['xp']} XP)")
+    else:
+        lines.append("(aún sin XP: respondé ejercicios para empezar)")
+    await update.message.reply_text("\n".join(lines))
+
+
+async def escribir_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update) or not is_allowed(update):
+        return
+    task = pick_task()
+    context.user_data["writing"] = task
+    await update.message.reply_text(format_task(task))
 
 
 async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -261,7 +304,36 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_private(update) or not is_allowed(update) or not context.user_data.get("pending"):
+    if not is_private(update) or not is_allowed(update):
+        return
+
+    task = context.user_data.get("writing")
+    if task:
+        user = ensure_user(update)
+        text = update.message.text or ""
+        lowered = text.lower()
+        missing = [word for word in task["palabras"] if word.lower() not in lowered]
+        count = len(text.split())
+        meets = count >= task["min"] and not missing
+        result = save_writing(
+            user["id"], task["tema"], task["palabras"], task["min"], text,
+            count, missing, meets, task["skill"],
+        )
+        context.user_data.pop("writing", None)
+        history = writing_history(user["id"], 3)
+        lines = [
+            "✍️ Texto guardado ✅" if meets else "✍️ Texto guardado (con observaciones)",
+            f"Palabras: {count}/{task['min']}",
+            f"Palabras usadas: {len(task['palabras']) - len(missing)}/{len(task['palabras'])}",
+        ]
+        if missing:
+            lines.append("Faltaron: " + ", ".join(missing))
+        lines.append(f"ID de entrega: #{result['id']}")
+        lines.append("Últimos textos: " + ", ".join(f"#{h['id']} ({h['word_count']} pal.)" for h in history))
+        await update.message.reply_text("\n".join(lines))
+        return
+
+    if not context.user_data.get("pending"):
         return
     await finish_answer(update, context, "text", update.message.text or "")
 
@@ -272,6 +344,8 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("config", config_command))
     app.add_handler(CommandHandler("practicar", practicar_command))
     app.add_handler(CommandHandler("progreso", progreso_command))
+    app.add_handler(CommandHandler("perfil", perfil_command))
+    app.add_handler(CommandHandler("escribir", escribir_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     return app
@@ -307,7 +381,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         if not expected or header != f"Bearer {expected}":
             self._json(401, {"ok": False, "error": "unauthorized"})
             return
-        self._json(200, {"ok": True, "sent": 0, "note": "reminder logic pending"})
+        self._json(200, {"ok": True, **send_daily_reminders()})
 
     def log_message(self, format: str, *args: object) -> None:
         pass

@@ -90,10 +90,31 @@ CREATE TABLE IF NOT EXISTS exercise_attempts (
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id          bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     exercise_id      text NOT NULL REFERENCES exercises (id) ON UPDATE CASCADE,
+    skill            text,
     raw_answer       text,
     normalized_answer text,
     is_correct       boolean NOT NULL,
     answered_at      timestamptz NOT NULL DEFAULT now()
+);
+
+-- Migración: la columna skill es nueva; se rellena desde exercises.
+ALTER TABLE exercise_attempts ADD COLUMN IF NOT EXISTS skill text;
+UPDATE exercise_attempts a SET skill = e.skill
+FROM exercises e WHERE e.id = a.exercise_id AND a.skill IS NULL;
+
+-- Textos largos de escritura (fin de semana / práctica libre).
+CREATE TABLE IF NOT EXISTS writing_submissions (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    prompt      text NOT NULL,
+    words       text[] NOT NULL DEFAULT '{}',
+    min_words   integer NOT NULL,
+    text        text NOT NULL,
+    word_count  integer NOT NULL,
+    missing_words text[] NOT NULL DEFAULT '{}',
+    meets_min   boolean NOT NULL,
+    skill       text,
+    created_at  timestamptz NOT NULL DEFAULT now()
 );
 
 -- Progreso por skill (UC-006).
@@ -116,6 +137,8 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (user_id, next_review_at);
 CREATE INDEX IF NOT EXISTS idx_attempts_user_date ON exercise_attempts (user_id, answered_at);
+CREATE INDEX IF NOT EXISTS idx_attempts_skill ON exercise_attempts (user_id, skill, is_correct);
+CREATE INDEX IF NOT EXISTS idx_writing_user_date ON writing_submissions (user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_events_type_date ON events (event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_exercises_set ON exercises (set_id, activo);
 CREATE INDEX IF NOT EXISTS idx_exercises_filter ON exercises (skill, lang, activo);

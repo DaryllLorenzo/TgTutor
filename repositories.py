@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from psycopg import sql
@@ -13,6 +14,11 @@ from db import get_connection
 SETTINGS_FIELDS = {
     "timezone", "reminder_time", "reminder_enabled", "target_language", "ui_language",
 }
+
+
+def level_for(xp: int) -> int:
+    """UC-006 BR-02: N1=0, N2=100, N3=300, N4=600, N5=1000..."""
+    return math.floor((math.sqrt(1 + 8 * xp / 100) - 1) / 2) + 1
 
 
 def log_event(event_type: str, user_id: int | None, payload: dict[str, Any]) -> None:
@@ -149,14 +155,46 @@ def fetch_exercises(ids: list[str] | None = None, skill: str | None = None, lang
 
 
 def insert_attempt(
-    user_id: int, exercise_id: str, raw: str | None, normalized: str | None, correct: bool,
+    user_id: int, exercise_id: str, skill: str, raw: str | None,
+    normalized: str | None, correct: bool,
 ) -> None:
     """UC-005 BR-07: se llama SIEMPRE antes de review_card."""
+    update_streak_if_first(user_id)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO exercise_attempts (user_id, exercise_id, raw_answer, normalized_answer, is_correct) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (user_id, exercise_id, raw, normalized, correct),
+            "INSERT INTO exercise_attempts (user_id, exercise_id, skill, raw_answer, normalized_answer, is_correct) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (user_id, exercise_id, skill, raw, normalized, correct),
+        )
+        cur.execute(
+            "UPDATE users SET days_practiced = ("
+            "SELECT count(DISTINCT answered_at::date) FROM exercise_attempts WHERE user_id = %s"
+            ") WHERE id = %s",
+            (user_id, user_id),
+        )
+
+
+def update_streak_if_first(user_id: int) -> None:
+    """UC-006 4b: actualiza la racha sólo en el primer intento del día local."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM exercise_attempts WHERE user_id = %s "
+            f"AND answered_at::date = {_local_today_sql()}",
+            (user_id, user_id),
+        )
+        if cur.fetchone()["n"] > 0:
+            return
+        cur.execute(
+            "SELECT 1 FROM exercise_attempts WHERE user_id = %s "
+            f"AND answered_at::date = {_local_today_sql()} - interval '1 day' LIMIT 1",
+            (user_id, user_id),
+        )
+        yesterday = cur.fetchone() is not None
+        cur.execute(
+            "UPDATE users SET current_streak = CASE WHEN %s THEN current_streak + 1 ELSE 1 END, "
+            "longest_streak = GREATEST(longest_streak, "
+            "CASE WHEN %s THEN current_streak + 1 ELSE 1 END) WHERE id = %s",
+            (yesterday, yesterday, user_id),
         )
 
 
@@ -213,6 +251,21 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
             "last_result = %s, updated_at = now() WHERE id = %s",
             (state, new_interval, new_ease, repetitions, lapses, new_interval, correct, card["id"]),
         )
+        # UC-006 BR-01: XP según el estado de la card ANTES de revisar.
+        xp = {"review": 10, "learning": 5, "new": 2}.get(card["state"], 2) if correct else 0
+        if xp:
+            cur.execute("UPDATE users SET xp_total = xp_total + %s WHERE id = %s", (xp, user_id))
+            cur.execute(
+                "SELECT xp FROM skill_progress WHERE user_id = %s AND skill = %s",
+                (user_id, card["skill"]),
+            )
+            row = cur.fetchone()
+            total_skill_xp = (row["xp"] if row else 0) + xp
+            cur.execute(
+                "INSERT INTO skill_progress (user_id, skill, xp, level) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (user_id, skill) DO UPDATE SET xp = EXCLUDED.xp, level = EXCLUDED.level",
+                (user_id, card["skill"], total_skill_xp, level_for(total_skill_xp)),
+            )
         cur.execute(
             "INSERT INTO events (event_type, user_id, payload) VALUES ('card_reviewed', %s, %s::jsonb)",
             (user_id, json.dumps({
@@ -221,3 +274,70 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
             }, ensure_ascii=False)),
         )
     return {"state": state, "interval_days": new_interval, "ease_factor": new_ease}
+
+
+def skill_breakdown(user_id: int, today: bool = False) -> list[dict[str, Any]]:
+    """Clasificación por skill: cuántas y cuántas bien/mal (hoy o histórico)."""
+    where = "user_id = %s" + (
+        f" AND answered_at::date = {_local_today_sql()}" if today else ""
+    )
+    params: list[Any] = [user_id]
+    if today:
+        params.append(user_id)
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT skill, count(*) AS total, "
+            "count(*) FILTER (WHERE is_correct) AS correct, "
+            "count(*) FILTER (WHERE NOT is_correct) AS wrong "
+            f"FROM exercise_attempts WHERE {where} GROUP BY skill ORDER BY skill",
+            params,
+        )
+        return cur.fetchall()
+
+
+def profile_stats(user_id: int) -> dict[str, Any]:
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT xp_total, current_streak, longest_streak, days_practiced FROM users WHERE id = %s",
+            (user_id,),
+        )
+        user = cur.fetchone()
+        cur.execute(
+            "SELECT skill, xp, level FROM skill_progress WHERE user_id = %s ORDER BY skill",
+            (user_id,),
+        )
+        skills = cur.fetchall()
+        cur.execute("SELECT count(*) AS n FROM exercise_attempts WHERE user_id = %s", (user_id,))
+        total = cur.fetchone()["n"]
+        cur.execute("SELECT count(*) AS n FROM writing_submissions WHERE user_id = %s", (user_id,))
+        writings = cur.fetchone()["n"]
+    return {**user, "skills": skills, "total_attempts": total, "writing_count": writings}
+
+
+def save_writing(
+    user_id: int, prompt: str, words: list[str], min_words: int, text: str,
+    word_count: int, missing_words: list[str], meets_min: bool, skill: str | None,
+) -> dict[str, Any]:
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "INSERT INTO writing_submissions "
+            "(user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill) "
+            "VALUES (%s, %s, %s::text[], %s, %s, %s, %s::text[], %s, %s) RETURNING id, created_at",
+            (user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill),
+        )
+        row = cur.fetchone()
+        cur.execute(
+            "INSERT INTO events (event_type, user_id, payload) VALUES ('writing_submitted', %s, %s::jsonb)",
+            (user_id, json.dumps({"id": row["id"], "word_count": word_count, "meets_min": meets_min})),
+        )
+    return {"id": row["id"], "created_at": row["created_at"]}
+
+
+def writing_history(user_id: int, limit: int = 5) -> list[dict[str, Any]]:
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT id, word_count, meets_min, created_at, left(text, 120) AS preview "
+            "FROM writing_submissions WHERE user_id = %s ORDER BY created_at DESC LIMIT %s",
+            (user_id, limit),
+        )
+        return cur.fetchall()

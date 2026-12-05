@@ -88,3 +88,9 @@
 
 - ¿Cómo detectar que el workflow quedó deshabilitado? Propuesta: un segundo cron "heartbeat" semanal que alerte si no hubo `reminder_sent` en 2 días.
 - ¿Reenviar el plan si el usuario no interactúa en X horas? Pendiente de definir.
+
+## 10. Notas de implementación (Fase 1)
+
+- `POST /cron/reminder` ya envía el mensaje real: consulta los usuarios con `reminder_enabled`, arma el plan de 5 bloques y un calentamiento vía UC-002/UC-005, envía por Telegram y registra `reminder_sent` o `reminder_skipped`.
+- En modo polling el envío usa una instancia de `Bot` por ejecución (no depende del loop de la app principal).
+- La respuesta al Action devuelve `{"ok": true, "sent": N, "skipped": N, "failed": N}`.

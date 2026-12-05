@@ -44,7 +44,9 @@ docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
 ```
 
-Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`), `/practicar` y `/progreso`.
+Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`), `/practicar`, `/progreso`, `/perfil` y `/escribir`.
+
+Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones) con el detalle del día; el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. `/escribir` propone un tema con palabras obligatorias y un mínimo de palabras; el texto se guarda en `writing_submissions`.
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
@@ -87,6 +89,6 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 ## Estado actual
 
-Implementados UC-003 (alta y ajustes), UC-005 (los 4 tipos de ejercicio con feedback) y UC-002 (repetición espaciada con `activo`/soft-delete y una revisión por día local). Siguen pendientes el envío real del recordatorio (UC-001, hoy `/cron/reminder` responde `sent: 0`) y `/perfil` (UC-006).
+Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001), perfil con XP/rachas/niveles (UC-006) y escritura larga guardada en BD.
 
-Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba).
+Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.

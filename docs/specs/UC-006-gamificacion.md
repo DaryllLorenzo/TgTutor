@@ -87,3 +87,9 @@
 
 - ¿Mostrar XP restante para el siguiente nivel en la tarjeta o solo el nivel? Recomendado: nivel + barra de progreso + "faltan X XP".
 - ¿La racha cuenta el día si el usuario solo abrió el bot sin responder? Fase 1: no, requiere ≥1 intento.
+
+## 10. Notas de implementación (Fase 1)
+
+- Cada respuesta guarda `exercise_attempts.skill` (denormalizado desde `exercises`) para consultar históricos por clasificación sin join.
+- El feedback incluye la `skill` del ejercicio y el desglose del día; `/perfil` muestra XP, nivel global, nivel por skill, rachas y días practicados.
+- Los textos de `/escribir` se guardan en `writing_submissions` y cuentan en el perfil; son la base para estadísticas de escritura a lo largo del tiempo.
