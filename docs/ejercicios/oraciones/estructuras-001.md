@@ -5,7 +5,7 @@ skill: oraciones
 lang: ru
 nivel: 2
 tags: [estructuras, a1, presentaciones]
-material: docs/materiales/estructuras-frecuentes.txt
+material: docs/materiales/Estructuras frecuentes.txt
 version: 1
 activo: true
 ---

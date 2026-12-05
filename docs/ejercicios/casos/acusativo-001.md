@@ -5,7 +5,7 @@ skill: casos
 lang: ru
 nivel: 2
 tags: [acusativo, a1, objeto-directo]
-material: docs/materiales/casos-gramaticales.txt
+material: docs/materiales/Casos gramaticales.txt
 version: 1
 activo: true
 ---

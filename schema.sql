@@ -1,0 +1,121 @@
+-- tg-tutor: schema consolidado (Fase 1, sin IA).
+-- Idempotente: se puede ejecutar cuantas veces quieras.
+-- Contrato entre los specs UC-001..UC-006 y el pipeline de ejercicios.
+
+CREATE TABLE IF NOT EXISTS languages (
+    code       text PRIMARY KEY,
+    name       text NOT NULL,
+    is_active  boolean NOT NULL DEFAULT TRUE
+);
+
+INSERT INTO languages (code, name, is_active) VALUES
+    ('ru', 'Ruso', TRUE),
+    ('en', 'Inglés', TRUE)
+ON CONFLICT (code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS users (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    telegram_id      bigint NOT NULL UNIQUE,
+    username         text,
+    first_name       text,
+    target_language  text NOT NULL DEFAULT 'ru' REFERENCES languages (code),
+    ui_language      text NOT NULL DEFAULT 'es',
+    timezone         text NOT NULL DEFAULT 'UTC',
+    reminder_enabled boolean NOT NULL DEFAULT TRUE,
+    reminder_time    time NOT NULL DEFAULT '07:00',
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    last_seen_at     timestamptz,
+    deleted_at       timestamptz,
+    -- Gamificación (UC-006)
+    xp_total         integer NOT NULL DEFAULT 0,
+    current_streak   integer NOT NULL DEFAULT 0,
+    longest_streak   integer NOT NULL DEFAULT 0,
+    days_practiced   integer NOT NULL DEFAULT 0
+);
+
+-- Un archivo .md = un set. Metadatos del frontmatter.
+CREATE TABLE IF NOT EXISTS exercise_sets (
+    set_id     text PRIMARY KEY,
+    titulo     text NOT NULL,
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    lang       text NOT NULL,
+    nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
+    tags       text[] NOT NULL DEFAULT '{}',
+    material   text,
+    version    integer NOT NULL DEFAULT 1,
+    activo     boolean NOT NULL DEFAULT TRUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Un heading ## <id> = un ejercicio. Lo específico del tipo va en payload (JSONB).
+CREATE TABLE IF NOT EXISTS exercises (
+    id         text PRIMARY KEY,
+    set_id     text NOT NULL REFERENCES exercise_sets (set_id) ON UPDATE CASCADE,
+    tipo       text NOT NULL CHECK (tipo IN ('fill_blank', 'multiple_choice', 'multiple_select', 'free_text')),
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    lang       text NOT NULL,
+    nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
+    orden      integer NOT NULL,
+    prompt     text NOT NULL,
+    payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    tags       text[] NOT NULL DEFAULT '{}',
+    activo     boolean NOT NULL DEFAULT TRUE,
+    version    integer NOT NULL DEFAULT 1,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Repetición espaciada (UC-002). PK compuesta por usuario + ejercicio.
+CREATE TABLE IF NOT EXISTS cards (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id        bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    exercise_id    text NOT NULL REFERENCES exercises (id) ON UPDATE CASCADE,
+    skill          text NOT NULL,
+    lang           text NOT NULL,
+    state          text NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'learning', 'review', 'relearning')),
+    interval_days  integer NOT NULL DEFAULT 0,
+    ease_factor    numeric(4,2) NOT NULL DEFAULT 2.50 CHECK (ease_factor BETWEEN 1.30 AND 2.80),
+    repetitions    integer NOT NULL DEFAULT 0,
+    lapses         integer NOT NULL DEFAULT 0,
+    next_review_at timestamptz,
+    last_result    boolean,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, exercise_id)
+);
+
+-- Un intento por respuesta (UC-005). Se registra ANTES de actualizar la card.
+CREATE TABLE IF NOT EXISTS exercise_attempts (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id          bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    exercise_id      text NOT NULL REFERENCES exercises (id) ON UPDATE CASCADE,
+    raw_answer       text,
+    normalized_answer text,
+    is_correct       boolean NOT NULL,
+    answered_at      timestamptz NOT NULL DEFAULT now()
+);
+
+-- Progreso por skill (UC-006).
+CREATE TABLE IF NOT EXISTS skill_progress (
+    user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    skill   text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    xp      integer NOT NULL DEFAULT 0,
+    level   integer NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, skill)
+);
+
+-- Eventos de observabilidad de todos los UC.
+CREATE TABLE IF NOT EXISTS events (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    event_type text NOT NULL,
+    user_id    bigint REFERENCES users (id) ON DELETE CASCADE,
+    payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (user_id, next_review_at);
+CREATE INDEX IF NOT EXISTS idx_attempts_user_date ON exercise_attempts (user_id, answered_at);
+CREATE INDEX IF NOT EXISTS idx_events_type_date ON events (event_type, created_at);
+CREATE INDEX IF NOT EXISTS idx_exercises_set ON exercises (set_id, activo);
+CREATE INDEX IF NOT EXISTS idx_exercises_filter ON exercises (skill, lang, activo);

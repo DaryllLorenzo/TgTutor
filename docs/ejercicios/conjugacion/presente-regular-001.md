@@ -5,7 +5,7 @@ skill: conjugacion
 lang: ru
 nivel: 1
 tags: [presente, a1, regular]
-material: docs/materiales/tiempos-verbales.txt
+material: docs/materiales/Tiempos.txt
 version: 1
 activo: true
 ---

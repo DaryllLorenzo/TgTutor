@@ -5,7 +5,7 @@ skill: verbos
 lang: ru
 nivel: 3
 tags: [aspecto, b1, verbos]
-material: docs/materiales/tiempos-verbales.txt
+material: docs/materiales/Tiempos.txt
 version: 1
 activo: true
 ---

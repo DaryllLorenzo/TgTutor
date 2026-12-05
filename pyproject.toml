@@ -8,4 +8,5 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "python-telegram-bot[webhooks]>=22",
+    "pyyaml>=6",
 ]

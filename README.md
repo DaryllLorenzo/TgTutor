@@ -33,9 +33,28 @@ Guías de consulta en texto plano: género, plural, casos gramaticales, números
 ```
 bot.py                  /start, /health y /cron/reminder
 db.py                   conexión a Neon con psycopg
+schema.sql              contrato de tablas (users, exercises, cards, events, ...)
+scripts/build_exercises.py  .md → SQL idempotente
 docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
+docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
+```
+
+## Pipeline de ejercicios
+
+Un `.md` = un set; un heading `## <id>` = un ejercicio. El ID es estable y nunca se cambia.
+
+```bash
+uv run python scripts/build_exercises.py --check    # valida los .md
+uv run python scripts/build_exercises.py            # genera build/exercises.sql
+```
+
+El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = false` (nunca `DELETE`) para no perder tarjetas ni progreso. Aplicarlo a mano:
+
+```bash
+psql "$DATABASE_URL" -f schema.sql
+psql "$DATABASE_URL" -f build/exercises.sql
 ```
 
 ## Setup y prueba

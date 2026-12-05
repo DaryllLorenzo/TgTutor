@@ -5,7 +5,7 @@ skill: vocabulario
 lang: ru
 nivel: 1
 tags: [compras, a1, lexico]
-material: docs/materiales/compras.txt
+material: docs/materiales/Compras.txt
 version: 1
 activo: true
 ---
