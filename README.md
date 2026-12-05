@@ -45,16 +45,14 @@ docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 
 Un `.md` = un set; un heading `## <id>` = un ejercicio. El ID es estable y nunca se cambia.
 
+El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = false` (nunca `DELETE`) para no perder tarjetas ni progreso. Flujo completo:
+
 ```bash
 uv run python scripts/build_exercises.py --check    # valida los .md
-uv run python scripts/build_exercises.py            # genera build/exercises.sql
-```
+uv run python scripts/build_exercises.py            # genera build/exercises.sql (build/ está en .gitignore)
 
-El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = false` (nunca `DELETE`) para no perder tarjetas ni progreso. Aplicarlo a mano:
-
-```bash
-psql "$DATABASE_URL" -f schema.sql
-psql "$DATABASE_URL" -f build/exercises.sql
+psql "$DATABASE_URL" -f schema.sql                  # crea las tablas (una sola vez)
+psql "$DATABASE_URL" -f build/exercises.sql         # upserts + reconciliación (idempotente)
 ```
 
 ## Setup y prueba
