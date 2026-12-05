@@ -6,6 +6,8 @@ Arrancar:
 """
 
 import os
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from dotenv import load_dotenv
 from telegram import Update
@@ -39,5 +41,28 @@ def build_app() -> Application:
     return app
 
 
-if __name__ == "__main__":
+class HealthHandler(BaseHTTPRequestHandler):
+    """Endpoint mínimo para el health check de Render."""
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+def serve_health() -> None:
+    """Escucha en 0.0.0.0:$PORT (Render exige un puerto abierto)."""
+    port = int(os.environ.get("PORT", "10000"))
+    ThreadingHTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
+
+
+def main() -> None:
+    threading.Thread(target=serve_health, daemon=True).start()
     build_app().run_polling()
+
+
+if __name__ == "__main__":
+    main()
