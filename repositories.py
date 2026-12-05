@@ -15,6 +15,25 @@ SETTINGS_FIELDS = {
     "timezone", "reminder_time", "reminder_enabled", "target_language", "ui_language",
 }
 
+# Columnas explícitas (nunca SELECT */RETURNING *): así un ALTER TABLE que agrega
+# una columna no cambia el "result type" de un plan en caché de PgBouncer.
+USER_COLUMNS = (
+    "id, telegram_id, username, first_name, target_language, ui_language, timezone, "
+    "reminder_enabled, reminder_time, created_at, last_seen_at, deleted_at, "
+    "xp_total, current_streak, longest_streak, days_practiced, pending_writing"
+)
+CARD_COLUMNS = (
+    "id, user_id, exercise_id, skill, lang, state, interval_days, ease_factor, "
+    "repetitions, lapses, next_review_at, last_result, created_at, updated_at"
+)
+WRITING_COLUMNS = (
+    "id, user_id, prompt, words, min_words, text, word_count, missing_words, "
+    "meets_min, skill, source, created_at"
+)
+VOICE_COLUMNS = (
+    "id, categoria, titulo, ru, es, audio_path, peso, activo, created_at, updated_at"
+)
+
 
 def level_for(xp: int) -> int:
     """UC-006 BR-02: N1=0, N2=100, N3=300, N4=600, N5=1000..."""
@@ -34,7 +53,7 @@ def get_or_create_user(telegram_id: int, username: str | None, first_name: str |
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "INSERT INTO users (telegram_id, username, first_name) VALUES (%s, %s, %s) "
-            "ON CONFLICT (telegram_id) DO NOTHING RETURNING *",
+            f"ON CONFLICT (telegram_id) DO NOTHING RETURNING {USER_COLUMNS}",
             (telegram_id, username, first_name),
         )
         user = cur.fetchone()
@@ -42,7 +61,7 @@ def get_or_create_user(telegram_id: int, username: str | None, first_name: str |
         if user is None:
             cur.execute(
                 "UPDATE users SET username = %s, first_name = %s, last_seen_at = now() "
-                "WHERE telegram_id = %s RETURNING *",
+                f"WHERE telegram_id = %s RETURNING {USER_COLUMNS}",
                 (username, first_name, telegram_id),
             )
             user = cur.fetchone()
@@ -63,7 +82,8 @@ def update_user_settings(telegram_id: int, **fields: Any) -> dict[str, Any]:
         sql.SQL("{} = {}").format(sql.Identifier(k), sql.Placeholder()) for k in updates
     )
     query = sql.SQL(
-        "UPDATE users SET {}, last_seen_at = now() WHERE telegram_id = {} RETURNING *"
+        "UPDATE users SET {}, last_seen_at = now() WHERE telegram_id = {} RETURNING "
+        + USER_COLUMNS
     ).format(assignments, sql.Placeholder())
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(query, [*updates.values(), telegram_id])
@@ -208,7 +228,7 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
             (user_id, exercise_id, exercise_id),
         )
         cur.execute(
-            "SELECT * FROM cards WHERE user_id = %s AND exercise_id = %s FOR UPDATE",
+            f"SELECT {CARD_COLUMNS} FROM cards WHERE user_id = %s AND exercise_id = %s FOR UPDATE",
             (user_id, exercise_id),
         )
         card = cur.fetchone()
@@ -393,7 +413,7 @@ def writing_stats(user_id: int) -> dict[str, Any]:
 def get_writing(user_id: int, writing_id: int) -> dict[str, Any] | None:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            "SELECT * FROM writing_submissions WHERE id = %s AND user_id = %s",
+            f"SELECT {WRITING_COLUMNS} FROM writing_submissions WHERE id = %s AND user_id = %s",
             (writing_id, user_id),
         )
         return cur.fetchone()
@@ -432,7 +452,7 @@ def active_voices(categoria: str | None = None) -> list[dict[str, Any]]:
         where += " AND categoria = %s"
         params.append(categoria)
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(f"SELECT * FROM voice_lines WHERE {where} ORDER BY id", params)
+        cur.execute(f"SELECT {VOICE_COLUMNS} FROM voice_lines WHERE {where} ORDER BY id", params)
         return cur.fetchall()
 
 

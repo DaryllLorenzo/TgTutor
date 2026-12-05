@@ -17,9 +17,11 @@ def get_connection() -> psycopg.Connection:
     """Abre una conexión usando DATABASE_URL del .env."""
     return psycopg.connect(
         os.environ["DATABASE_URL"],
-        # El endpoint pooler de Neon es PgBouncer: desactivar prepared
-        # statements automáticos evita errores de "prepared statement exists".
-        prepare_threshold=0,
+        # El endpoint pooler de Neon es PgBouncer: los prepared statements no son
+        # compatibles salvo que el middleware lo declare. Se desactivan con None
+        # (0 NO desactiva: prepara tras la 1ª ejecución) para evitar el error
+        # "cached plan must not change result type" después de una migración.
+        prepare_threshold=None,
     )
 
 
