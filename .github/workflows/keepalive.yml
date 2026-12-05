@@ -3,7 +3,8 @@ on:
   schedule:
     # 09:00-13:00 UTC = 04:00-08:00 America/Bogota (UTC-5).
     # Fuera de ese rango Render Free duerme y no consume horas.
-    - cron: '*/14 9-12 * * *'
+    # Minutos 01,15,29,43,57: evita el :00 (hora pico de GitHub Actions).
+    - cron: '1-59/14 9-12 * * *'
   workflow_dispatch:
 jobs:
   ping:

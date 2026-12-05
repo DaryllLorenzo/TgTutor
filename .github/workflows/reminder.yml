@@ -1,7 +1,7 @@
 name: reminder
 on:
   schedule:
-    - cron: '0 12 * * *'   # 07:00 America/Bogota (UTC-5); ajusta a tu TZ
+    - cron: '7 12 * * *'   # 07:07 America/Bogota (UTC-5); evita el minuto :00
   workflow_dispatch:
 jobs:
   ping:
