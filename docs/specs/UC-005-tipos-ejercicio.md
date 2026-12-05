@@ -88,3 +88,6 @@
 - El índice del callback se resuelve contra el `payload` que se envió al usuario; reordenar `opciones` en el `.md` no rompe nada. Las opciones se guardan siempre por texto en `exercises.payload`.
 - El ejercicio en curso (y la selección parcial de `multiple_select`) vive en `context.user_data`: Fase 1 corre una sola instancia del bot.
 - Se registran los eventos `exercise_sent` y `exercise_attempted`, además del `exercise_attempt` en BD, antes de llamar a UC-002.
+- La `pista` del frontmatter **no** se muestra en el ejercicio: se pide con el botón `hint:<id>` (callback). El campo sigue siendo opcional y se guarda en `payload`.
+- Un ejercicio ya respondido en la fecha local del usuario no se vuelve a seleccionar ese día (además de la regla BR-05 de UC-002).
+- Cada respuesta muestra progreso diario: total sobre `DAILY_GOAL` (default 10), correctas e incorrectas; también disponible con `/progreso`.

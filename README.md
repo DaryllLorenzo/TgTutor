@@ -44,7 +44,9 @@ docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
 ```
 
-Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`) y `/practicar`.
+Comandos del bot: `/start`, `/config` (`tz`, `hora`, `recordatorio`, `idioma`), `/practicar` y `/progreso`.
+
+Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
 ## Pipeline de ejercicios
 
@@ -72,6 +74,8 @@ uv sync
 DATABASE_URL=postgresql://...
 TELEGRAM_BOT_TOKEN=123456:ABC...
 CRON_SECRET=...
+ADMIN_TELEGRAM_ID=123456789
+DAILY_GOAL=10
 ```
 
 ```bash

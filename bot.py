@@ -33,6 +33,7 @@ from telegram.ext import (
 
 from practice import build_feedback, evaluate, format_exercise, select_exercise
 from repositories import (
+    daily_progress,
     get_or_create_user,
     insert_attempt,
     log_event,
@@ -41,6 +42,9 @@ from repositories import (
 )
 
 load_dotenv()
+
+DAILY_GOAL = int(os.environ.get("DAILY_GOAL", "10"))
+ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 
 
 # --------------------------------------------------------------------------- helpers
@@ -57,6 +61,13 @@ def ensure_user(update: Update) -> dict[str, Any]:
 def is_private(update: Update) -> bool:
     """UC-003 BR-04: fase 1 sólo chats privados."""
     return update.effective_chat is not None and update.effective_chat.type == "private"
+
+
+def is_allowed(update: Update) -> bool:
+    """Fase 1: bot de uso personal, restringido a ADMIN_TELEGRAM_ID."""
+    if not ADMIN_ID:
+        return True  # desarrollo local sin la variable
+    return str(update.effective_user.id) == ADMIN_ID
 
 
 def menu_markup() -> InlineKeyboardMarkup:
@@ -103,6 +114,12 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     context.user_data.pop("pending", None)
 
     text = build_feedback(exercise, correct, card)
+    progress = daily_progress(user["id"])
+    remaining = max(0, DAILY_GOAL - progress["total"])
+    text += (
+        f"\n\n📊 Hoy: {progress['total']}/{DAILY_GOAL} · "
+        f"✅ {progress['correct']} · ❌ {progress['wrong']} · faltan {remaining}"
+    )
     markup = InlineKeyboardMarkup([
         [InlineKeyboardButton("Siguiente ➡️", callback_data=f"next:{exercise['skill']}")]
     ])
@@ -127,7 +144,7 @@ def config_help(user: dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- handlers
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_private(update):
+    if not is_private(update) or not is_allowed(update):
         return
     user = ensure_user(update)
     await update.message.reply_text(
@@ -139,7 +156,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_private(update):
+    if not is_private(update) or not is_allowed(update):
         return
     args = context.args or []
     telegram_id = update.effective_user.id
@@ -169,13 +186,30 @@ async def config_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_private(update):
+    if not is_private(update) or not is_allowed(update):
         return
     await send_exercise(update, context)
 
 
+async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_private(update) or not is_allowed(update):
+        return
+    user = ensure_user(update)
+    progress = daily_progress(user["id"])
+    remaining = max(0, DAILY_GOAL - progress["total"])
+    await update.message.reply_text(
+        f"📊 Progreso de hoy\n"
+        f"Preguntas: {progress['total']}/{DAILY_GOAL} (faltan {remaining})\n"
+        f"✅ Bien: {progress['correct']}\n"
+        f"❌ Mal: {progress['wrong']}"
+    )
+
+
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
+    if not is_private(update) or not is_allowed(update):
+        await query.answer("Solo el administrador puede usar este bot.", show_alert=True)
+        return
     await query.answer()
     data = query.data or ""
     kind, *parts = data.split(":")
@@ -188,6 +222,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     if kind == "next":
         await send_exercise(update, context, skill=parts[0] if parts else None)
+        return
+
+    if kind == "hint":
+        pending = context.user_data.get("pending")
+        if not pending or pending["exercise"]["id"] != parts[0]:
+            await query.answer("Ese ejercicio ya expiró.", show_alert=True)
+            return
+        pending["hint_shown"] = True
+        text, markup = format_exercise(pending["exercise"], show_hint=True)
+        await query.edit_message_text(text, reply_markup=markup)
         return
 
     pending = context.user_data.get("pending")
@@ -217,7 +261,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_private(update) or not context.user_data.get("pending"):
+    if not is_private(update) or not is_allowed(update) or not context.user_data.get("pending"):
         return
     await finish_answer(update, context, "text", update.message.text or "")
 
@@ -227,6 +271,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("config", config_command))
     app.add_handler(CommandHandler("practicar", practicar_command))
+    app.add_handler(CommandHandler("progreso", progreso_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     return app

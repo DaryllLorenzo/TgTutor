@@ -79,6 +79,37 @@ def due_exercise_ids(user_id: int, limit: int = 20) -> list[str]:
         return [row[0] for row in cur.fetchall()]
 
 
+def _local_today_sql() -> str:
+    return (
+        "(now() AT TIME ZONE COALESCE((SELECT timezone FROM users WHERE id = %s), 'UTC'))::date"
+    )
+
+
+def attempted_today_ids(user_id: int) -> set[str]:
+    """Ejercicios ya respondidos en la fecha local del usuario."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT DISTINCT exercise_id FROM exercise_attempts WHERE user_id = %s "
+            f"AND answered_at::date = {_local_today_sql()}",
+            (user_id, user_id),
+        )
+        return {row[0] for row in cur.fetchall()}
+
+
+def daily_progress(user_id: int) -> dict[str, int]:
+    """UC-006/UX: total, correctas e incorrectas del día local."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT count(*) AS total, "
+            "count(*) FILTER (WHERE is_correct) AS correct, "
+            "count(*) FILTER (WHERE NOT is_correct) AS wrong "
+            "FROM exercise_attempts WHERE user_id = %s "
+            f"AND answered_at::date = {_local_today_sql()}",
+            (user_id, user_id),
+        )
+        return cur.fetchone()
+
+
 def seen_exercise_ids(user_id: int) -> set[str]:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT exercise_id FROM cards WHERE user_id = %s", (user_id,))

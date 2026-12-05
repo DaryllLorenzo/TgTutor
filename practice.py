@@ -7,32 +7,42 @@ from typing import Any
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from normalize import DEFAULT_OPS, normalize
-from repositories import due_exercise_ids, fetch_exercises, seen_exercise_ids
+from repositories import attempted_today_ids, due_exercise_ids, fetch_exercises, seen_exercise_ids
 
 SKILLS = ("conjugacion", "casos", "verbos", "vocabulario", "oraciones")
 
 
 def select_exercise(user_id: int, skill: str | None = None, lang: str = "ru") -> dict[str, Any] | None:
-    """Due cards primero (UC-002 BR-04), después ejercicios nunca vistos."""
+    """Due cards primero (UC-002 BR-04), sin repetir lo ya respondido hoy."""
+    attempted = attempted_today_ids(user_id)
     due = fetch_exercises(ids=due_exercise_ids(user_id), lang=lang)
-    if due:
-        return due[0]
+    for exercise in due:
+        if exercise["id"] not in attempted:
+            return exercise
 
     active = fetch_exercises(skill=skill, lang=lang)
-    if not active:
-        return None
     seen = seen_exercise_ids(user_id)
     for exercise in active:
-        if exercise["id"] not in seen:
+        if exercise["id"] not in attempted and exercise["id"] not in seen:
             return exercise
-    return active[0]
+    for exercise in active:
+        if exercise["id"] not in attempted:
+            return exercise
+    return None
 
 
-def format_exercise(exercise: dict[str, Any]) -> tuple[str, InlineKeyboardMarkup | None]:
+def format_exercise(
+    exercise: dict[str, Any], show_hint: bool = False,
+) -> tuple[str, InlineKeyboardMarkup | None]:
     payload = exercise["payload"] or {}
     text = exercise["prompt"]
-    if payload.get("pista"):
+    if show_hint and payload.get("pista"):
         text += f"\n\n💡 {payload['pista']}"
+
+    def hint_row() -> list[InlineKeyboardButton]:
+        if payload.get("pista") and not show_hint:
+            return [InlineKeyboardButton("💡 Pista", callback_data=f"hint:{exercise['id']}")]
+        return []
 
     tipo = exercise["tipo"]
     if tipo in ("multiple_choice", "multiple_select"):
@@ -42,10 +52,14 @@ def format_exercise(exercise: dict[str, Any]) -> tuple[str, InlineKeyboardMarkup
         ]
         if tipo == "multiple_select":
             buttons.append([InlineKeyboardButton("✅ Listo", callback_data=f"done:{exercise['id']}")])
+        if hint_row():
+            buttons.append(hint_row())
         return text, InlineKeyboardMarkup(buttons)
 
     if tipo in ("fill_blank", "free_text"):
-        return text + "\n\n Respondé escribiendo tu respuesta.", None
+        text += "\n\n Respondé escribiendo tu respuesta."
+        markup = InlineKeyboardMarkup([hint_row()]) if hint_row() else None
+        return text, markup
     return text, None
 
 
