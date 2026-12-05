@@ -13,14 +13,17 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import threading
+from datetime import datetime, timezone
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, InputFile, Update
 from telegram.ext import (
     Application,
     ApplicationBuilder,
@@ -35,16 +38,22 @@ from practice import build_feedback, evaluate, format_exercise, select_exercise
 from reminder import send_daily_reminders
 from writing import format_task, pick_task
 from repositories import (
+    active_voices,
     daily_progress,
+    days_since_last_attempt,
     get_or_create_user,
     insert_attempt,
+    last_voice_sent_at,
     level_for,
     log_event,
+    log_voice_sent,
     profile_stats,
+    recent_accuracy,
     review_card,
     save_writing,
     skill_breakdown,
     update_user_settings,
+    user_xp,
     writing_history,
 )
 
@@ -52,6 +61,9 @@ load_dotenv()
 
 DAILY_GOAL = int(os.environ.get("DAILY_GOAL", "10"))
 ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
+VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
+VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
+REPO_ROOT = Path(__file__).resolve().parent
 
 
 # --------------------------------------------------------------------------- helpers
@@ -75,6 +87,45 @@ def is_allowed(update: Update) -> bool:
     if not ADMIN_ID:
         return True  # desarrollo local sin la variable
     return str(update.effective_user.id) == ADMIN_ID
+
+
+def voice_category(user_id: int, correct: bool, gap_days: float | None, level_up: bool) -> str:
+    """Elige la categoría según el contexto de la sesión."""
+    if gap_days is not None and gap_days >= 2:
+        return "welcome_back"
+    if not correct:
+        return "encouragement"
+    right, total = recent_accuracy(user_id, 5)
+    if total >= 4 and right >= 4:
+        return "excellent"
+    if level_up:
+        return "progress"
+    return "normal"
+
+
+async def maybe_send_voice(
+    update: Update, user_id: int, correct: bool,
+    gap_days: float | None, level_up: bool,
+) -> None:
+    """Voz de Любава: baja probabilidad + cooldown (no es un premio por respuesta)."""
+    last = last_voice_sent_at(user_id)
+    if last is not None and (datetime.now(timezone.utc) - last).days < VOICE_COOLDOWN_DAYS:
+        return
+    if random.random() > VOICE_BASE_CHANCE:
+        return
+    categoria = voice_category(user_id, correct, gap_days, level_up)
+    voices = active_voices(categoria) or active_voices()
+    if not voices:
+        return
+    choice = random.choices(voices, weights=[float(v["peso"]) for v in voices], k=1)[0]
+    path = REPO_ROOT / choice["audio_path"]
+    if not path.exists():
+        return
+    message = update.effective_message
+    if message is None:
+        return
+    await message.reply_voice(voice=InputFile(path), caption=f"💬 {choice['es']}")
+    log_voice_sent(user_id, choice["id"])
 
 
 def menu_markup() -> InlineKeyboardMarkup:
@@ -109,6 +160,8 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         return
     exercise = pending["exercise"]
     user = ensure_user(update)
+    gap_before = days_since_last_attempt(user["id"])
+    xp_before = user["xp_total"]
 
     correct, raw_answer, normalized = evaluate(
         exercise, raw, kind, selected=pending.get("selected") if kind == "done" else None
@@ -119,6 +172,9 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         "exercise_id": exercise["id"], "correct": correct,
     })
     context.user_data.pop("pending", None)
+
+    level_up = level_for(user_xp(user["id"])) > level_for(xp_before)
+    await maybe_send_voice(update, user["id"], correct, gap_before, level_up)
 
     text = build_feedback(exercise, correct, card)
     progress = daily_progress(user["id"])

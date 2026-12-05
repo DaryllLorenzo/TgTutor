@@ -41,6 +41,7 @@ scripts/build_exercises.py  .md → SQL idempotente
 docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
 docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
+voices/Любава/          15 mp3 + Любава.md (textos, traducción y probabilidades)
 .github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
 ```
 
@@ -60,9 +61,17 @@ El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = fal
 uv run python scripts/build_exercises.py --check    # valida los .md
 uv run python scripts/build_exercises.py            # genera build/exercises.sql (build/ está en .gitignore)
 
+uv run python scripts/build_voices.py --check       # valida el manifiesto de voces
+uv run python scripts/build_voices.py               # genera build/voices.sql
+
 psql "$DATABASE_URL" -f schema.sql                  # crea las tablas (una sola vez)
 psql "$DATABASE_URL" -f build/exercises.sql         # upserts + reconciliación (idempotente)
+psql "$DATABASE_URL" -f build/voices.sql            # 15 voces de Любава (idempotente)
 ```
+
+### Voces de Любава
+
+Se envían de vez en cuando, con `VOICE_BASE_CHANCE` (default `0.03`) y un descanso mínimo de `VOICE_COOLDOWN_DAYS` (default `7`, aprox. una vez por semana). La categoría depende del contexto: `excellent`, `encouragement`, `welcome_back`, `normal` o `progress`. Textos, traducciones, pesos y audio están documentados en `voices/Любава/Любава.md`.
 
 ## Setup y prueba
 
@@ -78,6 +87,8 @@ TELEGRAM_BOT_TOKEN=123456:ABC...
 CRON_SECRET=...
 ADMIN_TELEGRAM_ID=123456789
 DAILY_GOAL=10
+VOICE_BASE_CHANCE=0.03
+VOICE_COOLDOWN_DAYS=7
 ```
 
 ```bash

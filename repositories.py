@@ -333,6 +333,63 @@ def save_writing(
     return {"id": row["id"], "created_at": row["created_at"]}
 
 
+def active_voices(categoria: str | None = None) -> list[dict[str, Any]]:
+    where = "activo = TRUE"
+    params: list[Any] = []
+    if categoria:
+        where += " AND categoria = %s"
+        params.append(categoria)
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(f"SELECT * FROM voice_lines WHERE {where} ORDER BY id", params)
+        return cur.fetchall()
+
+
+def last_voice_sent_at(user_id: int) -> Any:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT max(sent_at) FROM voice_sends WHERE user_id = %s", (user_id,))
+        return cur.fetchone()[0]
+
+
+def log_voice_sent(user_id: int, voice_id: str) -> None:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO voice_sends (user_id, voice_id) VALUES (%s, %s)",
+            (user_id, voice_id),
+        )
+        cur.execute(
+            "INSERT INTO events (event_type, user_id, payload) VALUES ('voice_sent', %s, %s::jsonb)",
+            (user_id, json.dumps({"voice_id": voice_id})),
+        )
+
+
+def user_xp(user_id: int) -> int:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT xp_total FROM users WHERE id = %s", (user_id,))
+        return cur.fetchone()[0]
+
+
+def days_since_last_attempt(user_id: int) -> float | None:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT extract(day FROM now() - max(answered_at)) FROM exercise_attempts WHERE user_id = %s",
+            (user_id,),
+        )
+        value = cur.fetchone()[0]
+        return float(value) if value is not None else None
+
+
+def recent_accuracy(user_id: int, limit: int = 5) -> tuple[int, int]:
+    """Devuelve (correctas, total) de los últimos N intentos."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT is_correct FROM exercise_attempts WHERE user_id = %s "
+            "ORDER BY answered_at DESC LIMIT %s",
+            (user_id, limit),
+        )
+        rows = cur.fetchall()
+        return sum(1 for r in rows if r["is_correct"]), len(rows)
+
+
 def writing_history(user_id: int, limit: int = 5) -> list[dict[str, Any]]:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(

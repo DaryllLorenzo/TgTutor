@@ -126,6 +126,27 @@ CREATE TABLE IF NOT EXISTS skill_progress (
     PRIMARY KEY (user_id, skill)
 );
 
+-- Voces de Любава: textos y referencia al mp3 (el audio vive en el repo).
+CREATE TABLE IF NOT EXISTS voice_lines (
+    id          text PRIMARY KEY,
+    categoria   text NOT NULL CHECK (categoria IN ('excellent', 'encouragement', 'welcome_back', 'normal', 'progress')),
+    titulo      text NOT NULL,
+    ru          text NOT NULL,
+    es          text NOT NULL,
+    audio_path  text NOT NULL,
+    peso        numeric(4,3) NOT NULL DEFAULT 1.000,
+    activo      boolean NOT NULL DEFAULT TRUE,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS voice_sends (
+    id       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id  bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    voice_id text NOT NULL REFERENCES voice_lines (id) ON UPDATE CASCADE,
+    sent_at  timestamptz NOT NULL DEFAULT now()
+);
+
 -- Eventos de observabilidad de todos los UC.
 CREATE TABLE IF NOT EXISTS events (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -139,6 +160,7 @@ CREATE INDEX IF NOT EXISTS idx_cards_due ON cards (user_id, next_review_at);
 CREATE INDEX IF NOT EXISTS idx_attempts_user_date ON exercise_attempts (user_id, answered_at);
 CREATE INDEX IF NOT EXISTS idx_attempts_skill ON exercise_attempts (user_id, skill, is_correct);
 CREATE INDEX IF NOT EXISTS idx_writing_user_date ON writing_submissions (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_voice_sends_user_date ON voice_sends (user_id, sent_at);
 CREATE INDEX IF NOT EXISTS idx_events_type_date ON events (event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_exercises_set ON exercises (set_id, activo);
 CREATE INDEX IF NOT EXISTS idx_exercises_filter ON exercises (skill, lang, activo);
