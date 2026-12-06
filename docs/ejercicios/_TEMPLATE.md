@@ -1,13 +1,14 @@
 ---
 set_id: <skill>-<slug>-NNN          # ej: casos-acusativo-001 (único global)
 titulo: "Título legible del set"
-skill: <conjugacion|casos|verbos|vocabulario|oraciones>
+skill: <conjugacion|casos|verbos|vocabulario|oraciones|genero|plural>
 lang: ru
 nivel: 1                            # 1..5
 tags: [tag1, tag2]
 material: docs/materiales/<archivo>.txt   # opcional
 version: 1
 activo: true
+en_practica: true                   # false = sólo por comando propio (no /practicar)
 ---
 
 # Título del set
@@ -22,7 +23,7 @@ Descripción breve para humanos (el parser la ignora).
   multiple_select → opciones: [..] + correctas: [una o más]
   free_text       → respuestas: [..] + normalizar: [..]
 
-  Campos comunes a todos: tipo, orden, prompt, pista?, explicacion?, nivel?, tags?, activo?
+  Campos comunes a todos: tipo, orden, prompt, pista?, explicacion?, nivel?, tags?, activo?, en_practica?
   IDs: slug único global, prefijado con el set (ej: conj-presente-001).
   orden: entero único dentro del set.
 -->

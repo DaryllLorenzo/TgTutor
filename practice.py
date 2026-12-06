@@ -10,6 +10,7 @@ from normalize import DEFAULT_OPS, normalize
 from repositories import attempted_today_ids, due_exercise_ids, fetch_exercises, seen_exercise_ids
 
 SKILLS = ("conjugacion", "casos", "verbos", "vocabulario", "oraciones")
+STANDALONE_SKILLS = ("genero", "plural")
 
 
 def select_exercise(user_id: int, skill: str | None = None, lang: str = "ru") -> dict[str, Any] | None:
@@ -21,6 +22,23 @@ def select_exercise(user_id: int, skill: str | None = None, lang: str = "ru") ->
             return exercise
 
     active = fetch_exercises(skill=skill, lang=lang)
+    seen = seen_exercise_ids(user_id)
+    for exercise in active:
+        if exercise["id"] not in attempted and exercise["id"] not in seen:
+            return exercise
+    for exercise in active:
+        if exercise["id"] not in attempted:
+            return exercise
+    return None
+
+
+def select_standalone_exercise(user_id: int, lang: str = "ru") -> dict[str, Any] | None:
+    """Ejercicios de comandos propios (género/plural), nunca del pool de /practicar.
+
+    Prioriza los que el usuario todavía no vio, y no repite ninguno en el día local.
+    """
+    attempted = attempted_today_ids(user_id)
+    active = fetch_exercises(skills=STANDALONE_SKILLS, lang=lang, en_practica=False)
     seen = seen_exercise_ids(user_id)
     for exercise in active:
         if exercise["id"] not in attempted and exercise["id"] not in seen:
@@ -68,12 +86,16 @@ def format_exercise(
     return text, None
 
 
-def _correct_answer(payload: dict[str, Any]) -> str:
+def correct_answer(payload: dict[str, Any]) -> str:
     if payload.get("correctas"):
         return ", ".join(payload["correctas"])
     if payload.get("respuestas"):
         return " / ".join(payload["respuestas"])
     return "(sin respuesta configurada)"
+
+
+def _correct_answer(payload: dict[str, Any]) -> str:
+    return correct_answer(payload)
 
 
 def evaluate(

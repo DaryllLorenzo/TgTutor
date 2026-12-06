@@ -41,9 +41,9 @@ normalize.py            normalizadores de respuestas
 ai.py                   cliente OpenRouter (sugerir tema + corregir texto libre)
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
 scripts/build_exercises.py  .md → SQL idempotente
-docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
+docs/specs/             UC-001 a UC-007 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
-docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
+docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md (incluye genero/ y plural/)
 voices/Любава/          15 mp3 + Любава.md (textos, traducción y probabilidades)
 .github/workflows/      reminder.yml y keepalive.yml (sólo workflow_dispatch; el cron vive en cron-job.org)
 ```
@@ -55,6 +55,7 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/start` | Registra al usuario y muestra el menú principal. |
 | `/config` | Ver o cambiar ajustes: `tz`, `hora`, `recordatorio`, `idioma`. |
 | `/practicar` | Trae el siguiente ejercicio (primero las tarjetas que tocan hoy). |
+| `/genderandplurals` | Serie de género y plural: 3 opciones para el género y plural escrito con pista. No sale en `/practicar`; suma XP. |
 | `/progreso` | Muestra el progreso del día: total, correctas e incorrectas. |
 | `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
@@ -62,6 +63,8 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
 Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje.
+
+`/genderandplurals` arma una serie aparte con 120 ejercicios (60 palabras × género + plural): te muestra la palabra en ruso con su significado en español, elegís masculino/femenino/neutro con 3 botones o escribís el plural (con **💡 Pista**). Cada respuesta suma XP a las skills `genero` y `plural`, se registra en `exercise_attempts` + `cards` y actualiza la sesión. No repite un ejercicio ya visto en el día local; si ya viste todos, responde «🎉 ¡Wow! Has terminado todos los ejercicios de hoy» con el resumen (bien/mal) y «regresa mañana». Cada feedback trae **Siguiente** y **Terminar**, y muestra el resumen de la sesión y del día. Estos ejercicios viven en sets con `en_practica: false`, así que nunca aparecen en `/practicar` (para incorporarlos en el futuro: cambiá el flag a `true` en el `.md` y volvé a aplicar el SQL).
 
 `/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textoia` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
 
@@ -81,7 +84,7 @@ El disparo del recordatorio vive en **cron-job.org** (los workflows de GitHub qu
 
 Un `.md` = un set; un heading `## <id>` = un ejercicio. El ID es estable y nunca se cambia.
 
-El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = false` (nunca `DELETE`) para no perder tarjetas ni progreso. Flujo completo:
+El SQL usa `ON CONFLICT (id)` y, para lo que desaparece del `.md`, `activo = false` (nunca `DELETE`) para no perder tarjetas ni progreso. El frontmatter acepta `en_practica: false` para que un set viva sólo en un comando propio (por ejemplo `/genderandplurals`) y no en `/practicar`. Flujo completo:
 
 ```bash
 uv run python scripts/build_exercises.py --check    # valida los .md
@@ -135,7 +138,7 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel) y escritura larga guardada en BD.
 
-Hay 100 ejercicios (20 sets × 5) cubriendo las 5 skills, sin contenido repetido. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
+Hay 220 ejercicios activos: 100 del pool de práctica (20 sets × 5) cubriendo las 5 skills originales, más 120 de género/plural (60 palabras × 2) con `en_practica = false` para el comando `/genderandplurals`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
 **IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 

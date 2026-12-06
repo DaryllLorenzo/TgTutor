@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ROOT = REPO_ROOT / "docs" / "ejercicios"
 DEFAULT_OUT = REPO_ROOT / "build" / "exercises.sql"
 
-SKILLS = {"conjugacion", "casos", "verbos", "vocabulario", "oraciones"}
+SKILLS = {"conjugacion", "casos", "verbos", "vocabulario", "oraciones", "genero", "plural"}
 TIPOS = {"fill_blank", "multiple_choice", "multiple_select", "free_text"}
 NORMALIZERS = {
     "lower", "trim", "collapse_spaces", "strip_punct", "strip_accents", "yo_to_e",
@@ -63,6 +63,7 @@ class ExerciseSet:
     material: str | None
     version: int
     activo: bool
+    en_practica: bool
     exercises: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -254,6 +255,7 @@ def build_set(front: dict[str, Any], path: Path, report: Report) -> dict[str, An
     material = optional_str(fields, "material", path, report)
     version = optional_int(fields, "version", path, report, default=1, lo=1)
     activo = optional_bool(fields, "activo", path, report)
+    en_practica = optional_bool(fields, "en_practica", path, report)
 
     if set_id and not SLUG_RE.match(set_id):
         report.error(path, 1, f"set_id '{set_id}' no es un slug válido")
@@ -272,7 +274,7 @@ def build_set(front: dict[str, Any], path: Path, report: Report) -> dict[str, An
     return {
         "set_id": set_id, "titulo": titulo, "skill": skill, "lang": lang,
         "nivel": nivel, "tags": tags, "material": material,
-        "version": version, "activo": activo,
+        "version": version, "activo": activo, "en_practica": en_practica,
     }
 
 
@@ -296,6 +298,7 @@ def build_exercise(
     tags = optional_list(fields, "tags", path, report) or []
     nivel = optional_int(fields, "nivel", path, report, default=set_info["nivel"], lo=1, hi=5)
     activo = optional_bool(fields, "activo", path, report)
+    en_practica = optional_bool(fields, "en_practica", path, report, default=set_info["en_practica"])
     normalizar = optional_list(fields, "normalizar", path, report)
     if normalizar is not None:
         bad = [n for n in normalizar if n not in NORMALIZERS]
@@ -369,6 +372,7 @@ def build_exercise(
         "payload": payload,
         "tags": tags,
         "activo": bool(set_info["activo"]) and activo,
+        "en_practica": bool(set_info["en_practica"]) and en_practica,
         "version": set_info["version"],
     }
 
@@ -405,7 +409,7 @@ def collect(root: Path, report: Report) -> list[ExerciseSet]:
                              skill=set_info["skill"], lang=set_info["lang"],
                              nivel=set_info["nivel"], tags=set_info["tags"],
                              material=set_info["material"], version=set_info["version"],
-                             activo=set_info["activo"])
+                             activo=set_info["activo"], en_practica=set_info["en_practica"])
         seen_orden: dict[int, str] = {}
         for raw in raw_exercises:
             if raw.id in seen_ids:
@@ -440,10 +444,12 @@ def generate_sql(sets: list[ExerciseSet], root: Path) -> str:
         values = {
             "set_id": s.set_id, "titulo": s.titulo, "skill": s.skill, "lang": s.lang,
             "nivel": s.nivel, "tags": sql_array(s.tags), "material": s.material,
-            "version": s.version, "activo": s.activo, "updated_at": Raw("now()"),
+            "version": s.version, "activo": s.activo, "en_practica": s.en_practica,
+            "updated_at": Raw("now()"),
         }
         out.append(upsert("exercise_sets", "set_id", values, [
-            "titulo", "skill", "lang", "nivel", "tags", "material", "version", "activo", "updated_at",
+            "titulo", "skill", "lang", "nivel", "tags", "material", "version", "activo",
+            "en_practica", "updated_at",
         ]))
         out.append("")
 
@@ -453,12 +459,13 @@ def generate_sql(sets: list[ExerciseSet], root: Path) -> str:
                 "skill": ex["skill"], "lang": ex["lang"], "nivel": ex["nivel"],
                 "orden": ex["orden"], "prompt": ex["prompt"], "payload": sql_json(ex["payload"]),
                 "tags": sql_array(ex["tags"]), "activo": ex["activo"],
+                "en_practica": ex["en_practica"],
                 "version": ex["version"], "updated_at": Raw("now()"),
             }
             out.append(f"-- Ejercicio {ex['id']} (orden {ex['orden']}, {ex['tipo']})")
             out.append(upsert("exercises", "id", values, [
                 "set_id", "tipo", "skill", "lang", "nivel", "orden", "prompt",
-                "payload", "tags", "activo", "version", "updated_at",
+                "payload", "tags", "activo", "en_practica", "version", "updated_at",
             ]))
             out.append("")
 

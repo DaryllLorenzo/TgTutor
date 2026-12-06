@@ -4,6 +4,7 @@ Comandos:
     /start              alta del usuario y menú
     /config             ver/cambiar ajustes
     /practicar          siguiente ejercicio
+    /genderandplurals   serie de género y plural (fuera del pool de /practicar)
 
 Arrancar:
     uv run python bot.py
@@ -38,7 +39,14 @@ from telegram.ext import (
     filters,
 )
 
-from practice import build_feedback, evaluate, format_exercise, select_exercise
+from practice import (
+    build_feedback,
+    correct_answer,
+    evaluate,
+    format_exercise,
+    select_exercise,
+    select_standalone_exercise,
+)
 from reminder import send_daily_reminders
 from writing import format_task, pick_task
 from repositories import (
@@ -69,6 +77,12 @@ from repositories import (
 load_dotenv()
 
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "15"))
+GP_SKILLS = ("genero", "plural")
+GP_HEADER = (
+    "🎯 Género y plural\n"
+    "Palabra en ruso + significado. Elegí el género o escribí el plural.\n"
+    "Podés parar cuando quieras con «Terminar»."
+)
 ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
 VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
@@ -160,6 +174,7 @@ async def send_test_audio(update: Update) -> None:
 def menu_markup() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("✏️ Practicar", callback_data="menu:practicar")],
+        [InlineKeyboardButton("🎯 Género y plural", callback_data="menu:genero_plural")],
         [InlineKeyboardButton("✍️ Escribir", callback_data="menu:escribir")],
         [InlineKeyboardButton("📝 Mis textos", callback_data="menu:textos")],
         [InlineKeyboardButton("⚙️ Config", callback_data="menu:config")],
@@ -185,7 +200,7 @@ async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skil
         markup = None
     else:
         text, markup = format_exercise(exercise)
-        context.user_data["pending"] = {"exercise": exercise, "selected": set()}
+        context.user_data["pending"] = {"exercise": exercise, "selected": set(), "mode": "practice"}
         log_event("exercise_sent", user["id"], {
             "exercise_id": exercise["id"], "type": exercise["tipo"], "skill": exercise["skill"],
         })
@@ -196,11 +211,116 @@ async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skil
         await update.message.reply_text(text, reply_markup=markup)
 
 
+def gp_session_state(context: ContextTypes.DEFAULT_TYPE) -> dict[str, int]:
+    """Contadores de la sesión actual de /genderandplurals (en memoria)."""
+    session = context.user_data.get("gp_session")
+    if not isinstance(session, dict):
+        session = {"correct": 0, "wrong": 0}
+        context.user_data["gp_session"] = session
+    return session
+
+
+def gp_progress_text(user: dict[str, Any], context: ContextTypes.DEFAULT_TYPE) -> str:
+    session = gp_session_state(context)
+    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
+    return (
+        f"📊 Sesión: ✅ {session['correct']} bien · ❌ {session['wrong']} mal\n"
+        f"📅 Hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal"
+    )
+
+
+def gp_feedback_text(exercise: dict[str, Any], correct: bool) -> str:
+    payload = exercise["payload"] or {}
+    lines = ["✅ Correcto" if correct else "❌ Incorrecto"]
+    if not correct:
+        lines.append(f"Respuesta: {correct_answer(payload)}")
+    if payload.get("explicacion"):
+        lines.append(payload["explicacion"])
+    return "\n".join(lines)
+
+
+async def send_gp_exercise(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, header: str | None = None,
+) -> None:
+    """Siguiente ejercicio de género/plural, sin repetir los ya vistos hoy."""
+    user = ensure_user(update)
+    gp_session_state(context)
+    exercise = select_standalone_exercise(user["id"], lang=user["target_language"])
+    if exercise is None:
+        await send_gp_finished(update, context, user)
+        return
+
+    text, markup = format_exercise(exercise)
+    if header:
+        text = f"{header}\n\n{text}"
+    stop_row = [InlineKeyboardButton("Terminar ⏹", callback_data="gp:end")]
+    rows = list(markup.inline_keyboard) if markup else []
+    markup = InlineKeyboardMarkup([*rows, stop_row])
+    context.user_data["pending"] = {"exercise": exercise, "selected": set(), "mode": "gp"}
+    log_event("exercise_sent", user["id"], {
+        "exercise_id": exercise["id"], "type": exercise["tipo"],
+        "skill": exercise["skill"], "mode": "gp",
+    })
+    if update.callback_query:
+        await update.callback_query.edit_message_text(text, reply_markup=markup)
+    else:
+        await update.message.reply_text(text, reply_markup=markup)
+
+
+async def send_gp_finished(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, user: dict[str, Any],
+) -> None:
+    """Todos los ejercicios de género/plural ya vistos en el día local."""
+    session = context.user_data.get("gp_session") or {"correct": 0, "wrong": 0}
+    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
+    lines = ["🎉 ¡Wow! Has terminado todos los ejercicios de hoy.", ""]
+    if session["correct"] or session["wrong"]:
+        lines.append(
+            f"Resumen de la sesión: ✅ {session['correct']} bien · ❌ {session['wrong']} mal"
+        )
+    lines.append(
+        f"Resumen final de hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal"
+    )
+    lines += ["", "Regresa mañana para seguir practicando. ❤️"]
+    text = "\n".join(lines)
+    context.user_data.pop("pending", None)
+    context.user_data.pop("gp_session", None)
+    log_event("gp_finished", user["id"], {
+        "correct": progress["correct"], "wrong": progress["wrong"],
+    })
+    if update.callback_query:
+        await update.callback_query.edit_message_text(text)
+    else:
+        await update.message.reply_text(text)
+
+
+async def end_gp_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """El usuario tocó «Terminar»: cierra la sesión con su resumen."""
+    user = ensure_user(update)
+    session = context.user_data.pop("gp_session", {"correct": 0, "wrong": 0})
+    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
+    context.user_data.pop("pending", None)
+    text = (
+        "👋 Sesión terminada.\n\n"
+        f"Resumen: ✅ {session['correct']} bien · ❌ {session['wrong']} mal\n"
+        f"📅 Hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal\n\n"
+        "Cuando quieras: /genderandplurals"
+    )
+    log_event("gp_session_ended", user["id"], {
+        "correct": session["correct"], "wrong": session["wrong"],
+    })
+    if update.callback_query:
+        await update.callback_query.edit_message_text(text)
+    else:
+        await update.message.reply_text(text)
+
+
 async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str) -> None:
     pending = context.user_data.get("pending")
     if not pending:
         return
     exercise = pending["exercise"]
+    standalone = pending.get("mode") == "gp"
     user = ensure_user(update)
     gap_before = days_since_last_attempt(user["id"])
     xp_before = user["xp_total"]
@@ -245,6 +365,25 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
             "from": level_before, "to": level_now, "skill": exercise["skill"],
         })
     await maybe_send_voice(update, user["id"], correct, gap_before, level_up)
+
+    # --- comando propio: género/plural (sin tope diario, con sesión) ---
+    if standalone:
+        session = gp_session_state(context)
+        if correct:
+            session["correct"] += 1
+        else:
+            session["wrong"] += 1
+        text = gp_feedback_text(exercise, correct)
+        if level_now > level_before:
+            text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
+        text += "\n\n" + gp_progress_text(user, context)
+        markup = InlineKeyboardMarkup([[
+            InlineKeyboardButton("Siguiente ➡️", callback_data="gp:next"),
+            InlineKeyboardButton("Terminar ⏹", callback_data="gp:end"),
+        ]])
+        message = update.callback_query.message if update.callback_query else update.message
+        await message.reply_text(text, reply_markup=markup)
+        return
 
     if grade is not None:
         parts = ["✅ Correcto" if correct else "❌ A revisar"]
@@ -439,6 +578,14 @@ async def practicar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     await send_exercise(update, context)
 
 
+async def genderandplurals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Serie de género y plural con palabras nuevas (fuera del pool de /practicar)."""
+    if not is_private(update) or not is_allowed(update):
+        return
+    context.user_data["gp_session"] = {"correct": 0, "wrong": 0}
+    await send_gp_exercise(update, context, header=GP_HEADER)
+
+
 async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
         return
@@ -465,6 +612,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     if kind == "menu" and parts[0] == "practicar":
         await send_exercise(update, context)
+        return
+    if kind == "menu" and parts[0] == "genero_plural":
+        context.user_data["gp_session"] = {"correct": 0, "wrong": 0}
+        await send_gp_exercise(update, context, header=GP_HEADER)
         return
     if kind == "menu" and parts[0] == "config":
         await query.edit_message_text(config_help(ensure_user(update)))
@@ -512,6 +663,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         await send_exercise(update, context, skill=parts[0] if parts else None)
         return
 
+    if kind == "gp" and parts and parts[0] == "next":
+        await send_gp_exercise(update, context)
+        return
+    if kind == "gp" and parts and parts[0] == "end":
+        await end_gp_session(update, context)
+        return
+
     if kind == "hint":
         pending = context.user_data.get("pending")
         if not pending or pending["exercise"]["id"] != parts[0]:
@@ -519,6 +677,11 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             return
         pending["hint_shown"] = True
         text, markup = format_exercise(pending["exercise"], show_hint=True)
+        if pending.get("mode") == "gp":
+            rows = list(markup.inline_keyboard) if markup else []
+            markup = InlineKeyboardMarkup([
+                *rows, [InlineKeyboardButton("Terminar ⏹", callback_data="gp:end")]
+            ])
         await query.edit_message_text(text, reply_markup=markup)
         return
 
@@ -550,6 +713,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
+        return
+
+    # Un ejercicio de texto libre en curso tiene prioridad sobre una tarea de escritura
+    # pendiente: si no, la respuesta se guardaría como redacción y no se evaluaría.
+    pending = context.user_data.get("pending")
+    if pending and pending["exercise"]["tipo"] in ("fill_blank", "free_text", "ai_free_text"):
+        await finish_answer(update, context, "text", update.message.text or "")
         return
 
     user = ensure_user(update)
@@ -606,10 +776,6 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.message.reply_text("\n".join(lines))
         return
 
-    if not context.user_data.get("pending"):
-        return
-    await finish_answer(update, context, "text", update.message.text or "")
-
 
 async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Evita el traceback enorme cuando Telegram devuelve un error (p. ej. Conflict)."""
@@ -621,6 +787,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("config", config_command))
     app.add_handler(CommandHandler("practicar", practicar_command))
+    app.add_handler(CommandHandler("genderandplurals", genderandplurals_command))
     app.add_handler(CommandHandler("progreso", progreso_command))
     app.add_handler(CommandHandler("perfil", perfil_command))
     app.add_handler(CommandHandler("escribir", escribir_command))

@@ -95,12 +95,16 @@ def update_user_settings(telegram_id: int, **fields: Any) -> dict[str, Any]:
     return user
 
 
-def due_exercise_ids(user_id: int, limit: int = 20) -> list[str]:
+def due_exercise_ids(user_id: int, limit: int = 20, en_practica: bool = True) -> list[str]:
+    """IDs con repaso vencido. `en_practica` separa el pool de /practicar del propio."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT exercise_id FROM cards WHERE user_id = %s AND next_review_at <= now() "
-            "ORDER BY next_review_at ASC LIMIT %s",
-            (user_id, limit),
+            "SELECT c.exercise_id FROM cards c "
+            "JOIN exercises e ON e.id = c.exercise_id "
+            "WHERE c.user_id = %s AND c.next_review_at <= now() "
+            "AND e.activo = TRUE AND e.en_practica = %s "
+            "ORDER BY c.next_review_at ASC LIMIT %s",
+            (user_id, en_practica, limit),
         )
         return [row[0] for row in cur.fetchall()]
 
@@ -122,16 +126,32 @@ def attempted_today_ids(user_id: int) -> set[str]:
         return {row[0] for row in cur.fetchall()}
 
 
-def daily_progress(user_id: int) -> dict[str, int]:
-    """UC-006/UX: total, correctas e incorrectas del día local."""
+def daily_progress(
+    user_id: int, skills: list[str] | tuple[str, ...] | None = None,
+    en_practica: bool = True,
+) -> dict[str, int]:
+    """UC-006/UX: total, correctas e incorrectas del día local.
+
+    Por defecto cuenta sólo el pool de /practicar (`en_practica = TRUE`), así los
+    comandos propios no consumen el tope diario. Con `skills` se acota a esas skills.
+    """
+    where = [
+        "a.user_id = %s",
+        f"a.answered_at::date = {_local_today_sql()}",
+        "e.en_practica = %s",
+    ]
+    params: list[Any] = [user_id, user_id, en_practica]
+    if skills:
+        where.append("e.skill = ANY(%s)")
+        params.append(list(skills))
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "SELECT count(*) AS total, "
-            "count(*) FILTER (WHERE is_correct) AS correct, "
-            "count(*) FILTER (WHERE NOT is_correct) AS wrong "
-            "FROM exercise_attempts WHERE user_id = %s "
-            f"AND answered_at::date = {_local_today_sql()}",
-            (user_id, user_id),
+            "count(*) FILTER (WHERE a.is_correct) AS correct, "
+            "count(*) FILTER (WHERE NOT a.is_correct) AS wrong "
+            "FROM exercise_attempts a JOIN exercises e ON e.id = a.exercise_id "
+            "WHERE " + " AND ".join(where),
+            params,
         )
         return cur.fetchone()
 
@@ -169,7 +189,12 @@ def reminded_today(user_id: int) -> bool:
         return cur.fetchone() is not None
 
 
-def fetch_exercises(ids: list[str] | None = None, skill: str | None = None, lang: str = "ru") -> list[dict[str, Any]]:
+def fetch_exercises(
+    ids: list[str] | None = None, skill: str | None = None,
+    skills: list[str] | tuple[str, ...] | None = None,
+    lang: str = "ru", en_practica: bool | None = True,
+) -> list[dict[str, Any]]:
+    """Ejercicios activos. `en_practica` filtra el pool (None = sin filtro)."""
     where = ["activo = TRUE", "lang = %s"]
     params: list[Any] = [lang]
     if ids:
@@ -178,6 +203,12 @@ def fetch_exercises(ids: list[str] | None = None, skill: str | None = None, lang
     if skill:
         where.append("skill = %s")
         params.append(skill)
+    if skills:
+        where.append("skill = ANY(%s)")
+        params.append(list(skills))
+    if en_practica is not None:
+        where.append("en_practica = %s")
+        params.append(en_practica)
     query = (
         "SELECT id, tipo, skill, lang, nivel, prompt, payload FROM exercises WHERE "
         + " AND ".join(where)

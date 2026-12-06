@@ -41,23 +41,31 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_writing jsonb;
 CREATE TABLE IF NOT EXISTS exercise_sets (
     set_id     text PRIMARY KEY,
     titulo     text NOT NULL,
-    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
     lang       text NOT NULL,
     nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
     tags       text[] NOT NULL DEFAULT '{}',
     material   text,
     version    integer NOT NULL DEFAULT 1,
     activo     boolean NOT NULL DEFAULT TRUE,
+    -- TRUE = disponible para /practicar. FALSE = sólo por comando propio.
+    en_practica boolean NOT NULL DEFAULT TRUE,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE exercise_sets ADD COLUMN IF NOT EXISTS en_practica boolean NOT NULL DEFAULT TRUE;
+ALTER TABLE exercise_sets DROP CONSTRAINT IF EXISTS exercise_sets_skill_check;
+ALTER TABLE exercise_sets
+    ADD CONSTRAINT exercise_sets_skill_check
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
 
 -- Un heading ## <id> = un ejercicio. Lo específico del tipo va en payload (JSONB).
 CREATE TABLE IF NOT EXISTS exercises (
     id         text PRIMARY KEY,
     set_id     text NOT NULL REFERENCES exercise_sets (set_id) ON UPDATE CASCADE,
     tipo       text NOT NULL CHECK (tipo IN ('fill_blank', 'multiple_choice', 'multiple_select', 'free_text')),
-    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
     lang       text NOT NULL,
     nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
     orden      integer NOT NULL,
@@ -65,10 +73,17 @@ CREATE TABLE IF NOT EXISTS exercises (
     payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
     tags       text[] NOT NULL DEFAULT '{}',
     activo     boolean NOT NULL DEFAULT TRUE,
+    en_practica boolean NOT NULL DEFAULT TRUE,
     version    integer NOT NULL DEFAULT 1,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE exercises ADD COLUMN IF NOT EXISTS en_practica boolean NOT NULL DEFAULT TRUE;
+ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_skill_check;
+ALTER TABLE exercises
+    ADD CONSTRAINT exercises_skill_check
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
 
 -- Migración: la IA (Fase 2) agrega el tipo ai_free_text (texto libre corregido por IA).
 ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_tipo_check;
@@ -143,11 +158,16 @@ ALTER TABLE writing_submissions
 -- Progreso por skill (UC-006).
 CREATE TABLE IF NOT EXISTS skill_progress (
     user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    skill   text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones')),
+    skill   text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
     xp      integer NOT NULL DEFAULT 0,
     level   integer NOT NULL DEFAULT 1,
     PRIMARY KEY (user_id, skill)
 );
+
+ALTER TABLE skill_progress DROP CONSTRAINT IF EXISTS skill_progress_skill_check;
+ALTER TABLE skill_progress
+    ADD CONSTRAINT skill_progress_skill_check
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
 
 -- Voces de Любава: textos y referencia al mp3 (el audio vive en el repo).
 CREATE TABLE IF NOT EXISTS voice_lines (
@@ -187,3 +207,4 @@ CREATE INDEX IF NOT EXISTS idx_voice_sends_user_date ON voice_sends (user_id, se
 CREATE INDEX IF NOT EXISTS idx_events_type_date ON events (event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_exercises_set ON exercises (set_id, activo);
 CREATE INDEX IF NOT EXISTS idx_exercises_filter ON exercises (skill, lang, activo);
+CREATE INDEX IF NOT EXISTS idx_exercises_pool ON exercises (en_practica, lang, activo);
