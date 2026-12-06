@@ -1,9 +1,5 @@
 name: keepalive
 on:
-  schedule:
-    # 03:00-06:45 America/Bogota (UTC-5) = 08:00-11:45 UTC.
-    # Cada 15 min mantiene Render despierto en la ventana de recordatorio.
-    - cron: '*/15 8-11 * * *'
   workflow_dispatch:
 jobs:
   ping:

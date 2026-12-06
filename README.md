@@ -7,7 +7,7 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 - Python 3.14 + `python-telegram-bot` (modo polling)
 - Neon Postgres: `DATABASE_URL`
 - Render Web Service (free) en `https://tgtutor-1.onrender.com`
-- GitHub Actions: cron de recordatorio y keep-alive
+- cron-job.org: disparo del recordatorio (cada 15 min, 03:00–06:45 local)
 - `uv` para dependencias y entorno
 
 ## Fase 1: qué se cubre
@@ -42,7 +42,7 @@ docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
 docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md
 voices/Любава/          15 mp3 + Любава.md (textos, traducción y probabilidades)
-.github/workflows/      reminder.yml (cron) y keepalive.yml (04:00-08:00 local)
+.github/workflows/      reminder.yml y keepalive.yml (sólo workflow_dispatch; el cron vive en cron-job.org)
 ```
 
 ### Comandos del bot
