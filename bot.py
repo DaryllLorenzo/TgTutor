@@ -11,6 +11,7 @@ Arrancar:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -232,7 +233,9 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
 
     grade = None
     if exercise["tipo"] == "ai_free_text":
-        grade = ai.grade_free_text(exercise["prompt"], raw, exercise["lang"])
+        grade = await asyncio.to_thread(
+            ai.grade_free_text, exercise["prompt"], raw, exercise["lang"]
+        )
         correct = bool(grade and grade["correct"])
         raw_answer, normalized = raw, None
         if grade:
