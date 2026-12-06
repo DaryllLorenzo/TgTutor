@@ -1,6 +1,6 @@
 # tg-tutor
 
-Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con recordatorio diario, repetición espaciada y gamificación. **Fase 1 sin IA**: el contenido y los ejercicios son fijos.
+Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con recordatorio diario, repetición espaciada y gamificación. **Contenido fijo + IA (OpenRouter)**: además de los ejercicios clásicos, un batch diario de ejercicios generados por IA y corrección semántica de texto libre.
 
 ## Stack
 
@@ -24,9 +24,11 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 
 Guías de consulta en texto plano: género, plural, casos gramaticales, números, tiempos verbales, formas personales, "to have" (`У меня есть`), compras, localizaciones, estructuras frecuentes y repaso general. Todas empiezan con una ficha de aprendizaje homogénea; índice en `INDICE.txt`.
 
-## Fase 2: NO incluido
+## Fase 2: IA (parcial)
 
-**La IA es de 2da fase.** Queda afuera: corrección con IA de respuestas libres, generación dinámica de ejercicios, planes adaptativos por comportamiento, traducción automática y recordatorios inteligentes. Tampoco entran en fase 1: audio/pronunciación, insignias, ranking, multiidioma real ni login web.
+**Ya con IA (OpenRouter):** generación de un batch diario de ejercicios (5–10) que se suma al pool de práctica, y corrección semántica de respuestas de texto libre (`ai_free_text`), que la Fase 1 no podía evaluar por comparación exacta. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y todo es best-effort: si la IA falla, la práctica tradicional sigue.
+
+Queda afuera: planes adaptativos por comportamiento, traducción automática, recordatorios inteligentes, audio/pronunciación, insignias, ranking, multiidioma real ni login web.
 
 ## Estructura
 
@@ -36,6 +38,7 @@ db.py                   conexión a Neon con psycopg
 repositories.py         usuarios, intentos y tarjetas (UC-003/005/002)
 practice.py             selección, formato y evaluación de ejercicios
 normalize.py            normalizadores de respuestas
+ai.py                   cliente OpenRouter (generación de ejercicios + corrección IA)
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
 scripts/build_exercises.py  .md → SQL idempotente
 docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
@@ -108,6 +111,9 @@ DAILY_LIMIT=15
 VOICE_BASE_CHANCE=0.03
 VOICE_COOLDOWN_DAYS=7
 TEST_AUDIO=false
+OPEN_ROUTER_API_KEY=sk-or-...
+OPENROUTER_MODEL=baidu/ernie-5.5-flash-preview:free
+AI_DAILY_EXERCISES=8
 ```
 
 ```bash
@@ -122,5 +128,7 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel) y escritura larga guardada en BD.
 
 Hay 100 ejercicios (20 sets × 5) cubriendo las 5 skills, sin contenido repetido. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
+
+**IA (OpenRouter):** cada día se genera un batch de 5–10 ejercicios nuevos (modelo configurable `OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) que se suma al pool de práctica; las tareas `ai_free_text` se corrigen de forma semántica con IA (no por comparación exacta). Es best-effort: si la IA falla, la práctica tradicional sigue igual. Requiere `OPEN_ROUTER_API_KEY` en Render.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.

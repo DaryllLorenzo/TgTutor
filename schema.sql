@@ -70,6 +70,12 @@ CREATE TABLE IF NOT EXISTS exercises (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Migración: la IA (Fase 2) agrega el tipo ai_free_text (texto libre corregido por IA).
+ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_tipo_check;
+ALTER TABLE exercises
+    ADD CONSTRAINT exercises_tipo_check
+    CHECK (tipo IN ('fill_blank', 'multiple_choice', 'multiple_select', 'free_text', 'ai_free_text'));
+
 -- Repetición espaciada (UC-002). PK compuesta por usuario + ejercicio.
 CREATE TABLE IF NOT EXISTS cards (
     id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

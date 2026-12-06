@@ -56,6 +56,11 @@ def format_exercise(
             buttons.append(hint_row())
         return text, InlineKeyboardMarkup(buttons)
 
+    if tipo == "ai_free_text":
+        text += "\n\n Respondé con tus propias palabras; lo corrige la IA."
+        markup = InlineKeyboardMarkup([hint_row()]) if hint_row() else None
+        return text, markup
+
     if tipo in ("fill_blank", "free_text"):
         text += "\n\n Respondé escribiendo tu respuesta."
         markup = InlineKeyboardMarkup([hint_row()]) if hint_row() else None

@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import ai
 from dotenv import load_dotenv
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, InputFile, Update
 from telegram.ext import (
@@ -46,6 +47,7 @@ from repositories import (
     clear_pending_writing,
     daily_progress,
     days_since_last_attempt,
+    ensure_ai_exercises,
     get_or_create_user,
     get_writing,
     insert_attempt,
@@ -71,8 +73,32 @@ ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
 VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
 TEST_AUDIO = os.environ.get("TEST_AUDIO", "").strip().lower() == "true"
+AI_DAILY_EXERCISES = int(os.environ.get("AI_DAILY_EXERCISES", "8"))
 REPO_ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
+
+_ai_lock = threading.Lock()
+_ai_generating = False
+
+
+def maybe_generate_ai(lang: str) -> None:
+    """Lanza la generación de ejercicios de IA en background (no bloquea /practicar)."""
+    global _ai_generating
+    with _ai_lock:
+        if _ai_generating:
+            return
+        _ai_generating = True
+
+    def run() -> None:
+        global _ai_generating
+        try:
+            ensure_ai_exercises(lang, AI_DAILY_EXERCISES)
+        except Exception:  # noqa: BLE001 - la IA es best-effort
+            logger.warning("AI exercise generation failed", exc_info=True)
+        finally:
+            _ai_generating = False
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 # --------------------------------------------------------------------------- helpers
@@ -166,6 +192,7 @@ def menu_markup() -> InlineKeyboardMarkup:
 
 async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
     user = ensure_user(update)
+    maybe_generate_ai(user["target_language"])
     progress = daily_progress(user["id"])
     if progress["total"] >= DAILY_LIMIT:
         text = (
@@ -203,11 +230,26 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     gap_before = days_since_last_attempt(user["id"])
     xp_before = user["xp_total"]
 
-    correct, raw_answer, normalized = evaluate(
-        exercise, raw, kind, selected=pending.get("selected") if kind == "done" else None
-    )
+    grade = None
+    if exercise["tipo"] == "ai_free_text":
+        grade = ai.grade_free_text(exercise["prompt"], raw, exercise["lang"])
+        correct = bool(grade and grade["correct"])
+        raw_answer, normalized = raw, None
+        if grade:
+            log_event("ai_graded", user["id"], {
+                "exercise_id": exercise["id"], "correct": correct,
+                "score": grade.get("score"),
+            })
+    else:
+        correct, raw_answer, normalized = evaluate(
+            exercise, raw, kind, selected=pending.get("selected") if kind == "done" else None
+        )
     insert_attempt(user["id"], exercise["id"], exercise["skill"], raw_answer, normalized, correct)
-    card = review_card(user["id"], exercise["id"], correct)  # BR-07: después del intento
+    # Si la IA no pudo corregir, no penalizamos la tarjeta.
+    if exercise["tipo"] == "ai_free_text" and grade is None:
+        card = None
+    else:
+        card = review_card(user["id"], exercise["id"], correct)  # BR-07: después del intento
     log_event("exercise_attempted", user["id"], {
         "exercise_id": exercise["id"], "correct": correct,
     })
@@ -227,7 +269,19 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         })
     await maybe_send_voice(update, user["id"], correct, gap_before, level_up)
 
-    text = build_feedback(exercise, correct, card)
+    if grade is not None:
+        parts = ["✅ Correcto" if correct else "❌ A revisar"]
+        if grade.get("score") is not None:
+            parts.append(f"IA: {grade['score']}/100")
+        if grade.get("feedback"):
+            parts.append(grade["feedback"])
+        if grade.get("corrected"):
+            parts.append(f"✍️ {grade['corrected']}")
+        text = "\n\n".join(parts)
+    elif exercise["tipo"] == "ai_free_text":
+        text = "⚠️ No se pudo corregir con IA ahora. Tu texto se guardó; probá de nuevo."
+    else:
+        text = build_feedback(exercise, correct, card)
     if level_now > level_before:
         text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
     progress = daily_progress(user["id"])
