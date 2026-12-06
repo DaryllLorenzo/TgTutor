@@ -26,7 +26,7 @@ Guías de consulta en texto plano: género, plural, casos gramaticales, números
 
 ## Fase 2: IA (parcial)
 
-**Ya con IA (OpenRouter):** la IA se usa **sólo para texto libre**, no para generar ejercicios del pool. Con `/texto-ai` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
+**Ya con IA (OpenRouter):** la IA se usa **sólo para texto libre**, no para generar ejercicios del pool. Con `/textoIA` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
 
 Queda afuera: planes adaptativos por comportamiento, traducción automática, recordatorios inteligentes, audio/pronunciación, insignias, ranking, multiidioma real ni login web.
 
@@ -58,12 +58,12 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/progreso` | Muestra el progreso del día: total, correctas e incorrectas. |
 | `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
-| `/texto-ai` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
+| `/textoIA` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
 Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje.
 
-`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/texto-ai` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
+`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textoIA` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
@@ -137,6 +137,6 @@ Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-00
 
 Hay 100 ejercicios (20 sets × 5) cubriendo las 5 skills, sin contenido repetido. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
-**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/texto-ai` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
+**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoIA` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.

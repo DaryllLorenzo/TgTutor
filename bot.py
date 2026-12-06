@@ -624,7 +624,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("progreso", progreso_command))
     app.add_handler(CommandHandler("perfil", perfil_command))
     app.add_handler(CommandHandler("escribir", escribir_command))
-    app.add_handler(CommandHandler("texto-ai", texto_ai_command))
+    app.add_handler(CommandHandler("textoIA", texto_ai_command))
     app.add_handler(CommandHandler("textos", textos_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
