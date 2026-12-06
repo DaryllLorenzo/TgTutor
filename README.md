@@ -69,6 +69,14 @@ Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN
 
 El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `15`): al alcanzarlo el bot responde "Ya practicaste suficiente por hoy. Descansa ❤️" y no envía más ejercicios ese día. Se ajusta sólo con la variable de entorno, sin tocar código.
 
+### Recordatorio: cron-job.org
+
+El disparo del recordatorio vive en **cron-job.org** (los workflows de GitHub quedaron sólo como `workflow_dispatch`). Job `9020452`:
+
+- `POST https://tgtutor-1.onrender.com/cron/reminder`
+- Header `Authorization: Bearer <CRON_SECRET>`
+- Zona `America/Bogota`, cada 15 min de 03:00 a 06:45.
+
 ## Pipeline de ejercicios
 
 Un `.md` = un set; un heading `## <id>` = un ejercicio. El ID es estable y nunca se cambia.
