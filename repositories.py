@@ -155,6 +155,20 @@ def studied_today(user_id: int) -> bool:
         return cur.fetchone() is not None
 
 
+def reminded_today(user_id: int) -> bool:
+    """True si ya se le envió (o se decidió no enviar) el recordatorio hoy."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM events e JOIN users u ON u.id = e.user_id "
+            "WHERE e.user_id = %s "
+            "AND e.event_type IN ('reminder_sent', 'reminder_skipped') "
+            "AND (e.created_at AT TIME ZONE u.timezone)::date "
+            "= (now() AT TIME ZONE u.timezone)::date LIMIT 1",
+            (user_id,),
+        )
+        return cur.fetchone() is not None
+
+
 def fetch_exercises(ids: list[str] | None = None, skill: str | None = None, lang: str = "ru") -> list[dict[str, Any]]:
     where = ["activo = TRUE", "lang = %s"]
     params: list[Any] = [lang]

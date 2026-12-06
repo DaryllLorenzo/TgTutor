@@ -12,7 +12,7 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 
 ## Fase 1: qué se cubre
 
-1. **Recordatorio diario** — a las 07:00 local (configurable por usuario) llega un mensaje con el plan del día y un ejercicio de calentamiento. Si ya estudiaste, no se envía el plan.
+1. **Recordatorio diario** — en la ventana 03:00–07:00 local (configurable por usuario) llega un mensaje con el plan del día y un ejercicio de calentamiento. Se envía una sola vez al día; si ya estudiaste, no se envía el plan.
 2. **Plan de 5 bloques** — conjugación, casos, verbos, vocabulario y oraciones. Cinco bloques de 5 minutos.
 3. **Repetición espaciada** — cada respuesta actualiza una tarjeta: correcto alarga el intervalo, incorrecto lo reinicia a 1 día. "Lo que toca hoy" se ordena por fecha de repaso.
 4. **Usuarios y ajustes** — `/start` registra al usuario; `/config` ajusta zona horaria, hora del recordatorio e idioma de la interfaz.

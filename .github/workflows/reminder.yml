@@ -1,7 +1,7 @@
 name: reminder
 on:
   schedule:
-    - cron: '7 12 * * *'   # 07:07 America/Bogota (UTC-5); evita el minuto :00
+    - cron: '*/15 8-11 * * *'   # 03:00-06:45 America/Bogota (UTC-5), cada 15 min
   workflow_dispatch:
 jobs:
   ping:

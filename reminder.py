@@ -23,6 +23,7 @@ from practice import select_exercise
 from repositories import (
     assign_writing,
     log_event,
+    reminded_today,
     reset_streak_if_inactive,
     studied_today,
     writing_submitted_this_week,
@@ -76,6 +77,10 @@ def send_daily_reminders() -> dict[str, int]:
     reset_streak_if_inactive()
 
     for user in enabled_users():
+        # El cron corre cada 15 min: si ya se le mandó hoy, no repetir.
+        if reminded_today(user["id"]):
+            continue
+
         # --- recordatorio diario (plan o refuerzo) ---
         if studied_today(user["id"]):
             text = f"Ya cumpliste hoy 🔥 racha: {user['current_streak']} días"
