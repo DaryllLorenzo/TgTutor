@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import json
 import math
-import time
 from typing import Any
 
 from psycopg import sql
 from psycopg.rows import dict_row
 
-import ai
 from db import get_connection
 
 SETTINGS_FIELDS = {
@@ -30,7 +28,7 @@ CARD_COLUMNS = (
 )
 WRITING_COLUMNS = (
     "id, user_id, prompt, words, min_words, text, word_count, missing_words, "
-    "meets_min, skill, source, created_at"
+    "meets_min, skill, source, ai_score, ai_feedback, ai_corrected, created_at"
 )
 VOICE_COLUMNS = (
     "id, categoria, titulo, ru, es, audio_path, peso, activo, created_at, updated_at"
@@ -188,69 +186,6 @@ def fetch_exercises(ids: list[str] | None = None, skill: str | None = None, lang
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(query, params)
         return cur.fetchall()
-
-
-AI_SET_ID = "ai-generated"
-
-
-def ensure_ai_set() -> None:
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO exercise_sets (set_id, titulo, skill, lang, nivel, tags, version, activo) "
-            "VALUES (%s, %s, %s, %s, %s, %s::text[], %s, TRUE) "
-            "ON CONFLICT (set_id) DO NOTHING",
-            (AI_SET_ID, "Ejercicios generados por IA", "oraciones", "ru", 1, ["ai"], 1),
-        )
-
-
-def active_ai_count(lang: str = "ru") -> int:
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT count(*) FROM exercises WHERE set_id = %s AND lang = %s AND activo = TRUE",
-            (AI_SET_ID, lang),
-        )
-        return cur.fetchone()[0]
-
-
-def deactivate_stale_ai(lang: str = "ru", keep_hours: int = 20) -> None:
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "UPDATE exercises SET activo = FALSE, updated_at = now() "
-            "WHERE set_id = %s AND lang = %s AND activo = TRUE "
-            "AND created_at < now() - (%s * interval '1 hour')",
-            (AI_SET_ID, lang, keep_hours),
-        )
-
-
-def insert_ai_exercises(items: list[dict[str, Any]], lang: str = "ru") -> int:
-    if not items:
-        return 0
-    ensure_ai_set()
-    ts = int(time.time())
-    with get_connection() as conn, conn.cursor() as cur:
-        for i, ex in enumerate(items):
-            ex_id = f"ai-{lang}-{ts}-{i}"
-            cur.execute(
-                "INSERT INTO exercises "
-                "(id, set_id, tipo, skill, lang, nivel, orden, prompt, payload, tags, activo, version) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::text[], TRUE, 1) "
-                "ON CONFLICT (id) DO NOTHING",
-                (
-                    ex_id, AI_SET_ID, ex["tipo"], ex["skill"], lang,
-                    int(ex.get("nivel", 1)), i + 1, ex["prompt"],
-                    json.dumps(ex, ensure_ascii=False), ["ai"],
-                ),
-            )
-    return len(items)
-
-
-def ensure_ai_exercises(lang: str = "ru", n: int = 8) -> int:
-    """Genera un batch diario de ejercicios de IA si el pool está bajo."""
-    deactivate_stale_ai(lang)
-    if active_ai_count(lang) >= n:
-        return 0
-    items = ai.generate_exercises(lang, n)
-    return insert_ai_exercises(items, lang)
 
 
 def insert_attempt(
@@ -417,20 +352,25 @@ def save_writing(
     user_id: int, prompt: str, words: list[str], min_words: int, text: str,
     word_count: int, missing_words: list[str], meets_min: bool, skill: str | None,
     source: str = "free",
+    ai_score: int | None = None, ai_feedback: str | None = None,
+    ai_corrected: str | None = None,
 ) -> dict[str, Any]:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "INSERT INTO writing_submissions "
-            "(user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill, source) "
-            "VALUES (%s, %s, %s::text[], %s, %s, %s, %s::text[], %s, %s, %s) RETURNING id, created_at",
-            (user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, skill, source),
+            "(user_id, prompt, words, min_words, text, word_count, missing_words, meets_min, "
+            "skill, source, ai_score, ai_feedback, ai_corrected) "
+            "VALUES (%s, %s, %s::text[], %s, %s, %s, %s::text[], %s, %s, %s, %s, %s, %s) "
+            "RETURNING id, created_at",
+            (user_id, prompt, words, min_words, text, word_count, missing_words, meets_min,
+             skill, source, ai_score, ai_feedback, ai_corrected),
         )
         row = cur.fetchone()
         cur.execute(
             "INSERT INTO events (event_type, user_id, payload) VALUES ('writing_submitted', %s, %s::jsonb)",
             (user_id, json.dumps({
                 "id": row["id"], "word_count": word_count,
-                "meets_min": meets_min, "source": source,
+                "meets_min": meets_min, "source": source, "ai_score": ai_score,
             })),
         )
     return {"id": row["id"], "created_at": row["created_at"]}
@@ -501,7 +441,7 @@ def get_writing(user_id: int, writing_id: int) -> dict[str, Any] | None:
 def all_writings(user_id: int) -> list[dict[str, Any]]:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            "SELECT id, prompt, text, word_count, min_words, meets_min, source, created_at "
+            "SELECT id, prompt, text, word_count, min_words, meets_min, source, ai_score, created_at "
             "FROM writing_submissions WHERE user_id = %s ORDER BY created_at ASC",
             (user_id,),
         )
@@ -584,7 +524,7 @@ def recent_accuracy(user_id: int, limit: int = 5) -> tuple[int, int]:
 def writing_history(user_id: int, limit: int = 5) -> list[dict[str, Any]]:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            "SELECT id, word_count, meets_min, created_at, left(text, 120) AS preview "
+            "SELECT id, word_count, meets_min, source, ai_score, created_at, left(text, 120) AS preview "
             "FROM writing_submissions WHERE user_id = %s ORDER BY created_at DESC LIMIT %s",
             (user_id, limit),
         )

@@ -1,6 +1,6 @@
 # tg-tutor
 
-Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con recordatorio diario, repetición espaciada y gamificación. **Contenido fijo + IA (OpenRouter)**: además de los ejercicios clásicos, un batch diario de ejercicios generados por IA y corrección semántica de texto libre.
+Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con recordatorio diario, repetición espaciada y gamificación. **Contenido fijo + IA (OpenRouter)**: la IA se usa sólo para texto libre (tema sugerido + corrección), no para generar ejercicios.
 
 ## Stack
 
@@ -26,7 +26,7 @@ Guías de consulta en texto plano: género, plural, casos gramaticales, números
 
 ## Fase 2: IA (parcial)
 
-**Ya con IA (OpenRouter):** generación de un batch diario de ejercicios (5–10) que se suma al pool de práctica, y corrección semántica de respuestas de texto libre (`ai_free_text`), que la Fase 1 no podía evaluar por comparación exacta. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y todo es best-effort: si la IA falla, la práctica tradicional sigue.
+**Ya con IA (OpenRouter):** la IA se usa **sólo para texto libre**, no para generar ejercicios del pool. Con `/texto-ai` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
 
 Queda afuera: planes adaptativos por comportamiento, traducción automática, recordatorios inteligentes, audio/pronunciación, insignias, ranking, multiidioma real ni login web.
 
@@ -38,7 +38,7 @@ db.py                   conexión a Neon con psycopg
 repositories.py         usuarios, intentos y tarjetas (UC-003/005/002)
 practice.py             selección, formato y evaluación de ejercicios
 normalize.py            normalizadores de respuestas
-ai.py                   cliente OpenRouter (generación de ejercicios + corrección IA)
+ai.py                   cliente OpenRouter (sugerir tema + corregir texto libre)
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
 scripts/build_exercises.py  .md → SQL idempotente
 docs/specs/             UC-001 a UC-006 (contrato de comportamiento)
@@ -58,11 +58,12 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/progreso` | Muestra el progreso del día: total, correctas e incorrectas. |
 | `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
+| `/texto-ai` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
 Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje.
 
-`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
+`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/texto-ai` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
@@ -113,7 +114,6 @@ VOICE_COOLDOWN_DAYS=7
 TEST_AUDIO=false
 OPEN_ROUTER_API_KEY=sk-or-...
 OPENROUTER_MODEL=baidu/ernie-5.5-flash-preview:free
-AI_DAILY_EXERCISES=8
 ```
 
 ```bash
@@ -129,6 +129,6 @@ Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-00
 
 Hay 100 ejercicios (20 sets × 5) cubriendo las 5 skills, sin contenido repetido. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
-**IA (OpenRouter):** cada día se genera un batch de 5–10 ejercicios nuevos (modelo configurable `OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) que se suma al pool de práctica; las tareas `ai_free_text` se corrigen de forma semántica con IA (no por comparación exacta). Es best-effort: si la IA falla, la práctica tradicional sigue igual. Requiere `OPEN_ROUTER_API_KEY` en Render.
+**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/texto-ai` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.

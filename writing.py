@@ -80,7 +80,10 @@ def pick_task(exclude: set[str] | None = None) -> dict[str, Any]:
 
 def format_task(task: dict[str, Any], source: str = "free") -> str:
     palabras = ", ".join(task["palabras"])
-    etiqueta = "✍️ Escritura de fin de semana" if source == "weekly" else "✍️ Escritura libre"
+    etiqueta = {
+        "weekly": "✍️ Escritura de fin de semana",
+        "ai": "🤖 Escritura con IA",
+    }.get(source, "✍️ Escritura libre")
     return (
         f"{etiqueta}\n\n"
         f"Tema: {task['tema']}\n"

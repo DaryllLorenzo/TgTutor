@@ -1,15 +1,15 @@
 """Cliente de OpenRouter para la Fase 2 (IA).
 
-Se usa para dos cosas que la Fase 1 no cubría:
-  1. Generar ejercicios nuevos (batch diario) en el pool de práctica.
-  2. Corregir respuestas de texto libre (`ai_free_text`) de forma semántica.
+La IA se usa SOLO para texto libre (no genera ejercicios del pool):
+  1. Sugerir una tarea de escritura (tema + palabras obligatorias + mínimo).
+  2. Corregir semánticamente lo que escribe el estudiante.
 
 Modelo por defecto: `baidu/ernie-5.5-flash-preview:free` (free, poco congestionado
 comparado con los pools saturados de Gemma/DeepSeek). Se puede cambiar con la
 variable de entorno `OPENROUTER_MODEL` sin tocar código.
 
-Todo es tolerante a fallos: si la IA no responde, se devuelve None/[] y la
-práctica tradicional sigue funcionando.
+Todo es tolerante a fallos: si la IA no responde, se devuelve None y el flujo
+tradicional sigue funcionando.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ DEFAULT_MODEL = "baidu/ernie-5.5-flash-preview:free"
 FALLBACK_MODELS = ("particle-ai/particle-1:free", "liquid/lfm-3-1.7b:free")
 
 SKILLS = ("conjugacion", "casos", "verbos", "vocabulario", "oraciones")
-TIPOS = ("fill_blank", "multiple_choice", "multiple_select", "ai_free_text")
 
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 
@@ -92,6 +91,15 @@ def chat(
     return None
 
 
+def _chat_any(messages: list[dict[str, str]], **kwargs: Any) -> str | None:
+    """Prueba el modelo primario y, si falla, la cadena de fallback."""
+    for model in (get_model(), *FALLBACK_MODELS):
+        content = chat(messages, model=model, **kwargs)
+        if content:
+            return content
+    return None
+
+
 def extract_json(text: str) -> dict[str, Any] | None:
     """Saca el primer objeto JSON de una respuesta (ignora ```json fences)."""
     if not text:
@@ -109,92 +117,46 @@ def extract_json(text: str) -> dict[str, Any] | None:
         return None
 
 
-def _valid_exercise(ex: dict[str, Any]) -> bool:
-    tipo = ex.get("tipo")
-    if tipo not in TIPOS or ex.get("skill") not in SKILLS:
-        return False
-    if not isinstance(ex.get("prompt"), str) or not ex["prompt"].strip():
-        return False
-    if tipo in ("multiple_choice", "multiple_select"):
-        ops = ex.get("opciones")
-        corr = ex.get("correctas")
-        if not isinstance(ops, list) or not isinstance(corr, list) or not corr:
-            return False
-        if not set(corr).issubset(set(ops)):
-            return False
-        if tipo == "multiple_choice" and len(corr) != 1:
-            return False
-    elif tipo == "fill_blank":
-        if not isinstance(ex.get("respuestas"), list) or not ex["respuestas"]:
-            return False
-    return True
+def suggest_writing_task(lang: str = "ru", nivel: int = 1) -> dict[str, Any] | None:
+    """Pide a la IA un tema de escritura con palabras obligatorias y un mínimo.
 
-
-def _chat_any(messages: list[dict[str, str]], **kwargs: Any) -> str | None:
-    """Prueba el modelo primario y, si falla, la cadena de fallback."""
-    for model in (get_model(), *FALLBACK_MODELS):
-        content = chat(messages, model=model, **kwargs)
-        if content:
-            return content
-    return None
-
-
-def _normalize_correctas(ex: dict[str, Any]) -> None:
-    """El modelo suele devolver 'a'/'b' o índices; los mapea al texto de la opción."""
-    ops = ex.get("opciones")
-    corr = ex.get("correctas")
-    if not isinstance(ops, list) or not isinstance(corr, list):
-        return
-    mapped: list[str] = []
-    for c in corr:
-        if isinstance(c, str) and c in ops:
-            mapped.append(c)
-            continue
-        idx: int | None = None
-        if isinstance(c, str) and len(c) == 1 and c.isalpha():
-            idx = ord(c.lower()) - ord("a")
-        elif isinstance(c, str) and c.isdigit():
-            idx = int(c)
-        elif isinstance(c, int):
-            idx = c
-        if idx is not None and 0 <= idx < len(ops):
-            mapped.append(ops[idx])
-    ex["correctas"] = mapped
-
-
-def generate_exercises(lang: str = "ru", n: int = 8, nivel: int = 1) -> list[dict[str, Any]]:
-    """Pide a la IA un batch de ejercicios y los devuelve validados."""
-    n = max(1, min(n, 10))
+    Devuelve {tema, palabras, min, skill} o None.
+    """
     system = (
         "Eres un tutor de ruso. Devuelves SOLO un JSON válido, sin markdown ni texto extra. "
-        "Los prompts y explicaciones van en español; el contenido ruso en cirílico."
+        "El tema y la explicación van en español; las palabras obligatorias en ruso (minúsculas)."
     )
     user = (
-        f"Genera {n} ejercicios de ruso nivel A{nivel} variados y SIN repetir contenido. "
-        "Reparte entre estos tipos: multiple_choice, multiple_select, fill_blank y ai_free_text "
-        "(al menos 1 ai_free_text: una tarea abierta de escritura de 2-3 frases). "
-        "Reparte entre las skills: conjugacion, casos, verbos, vocabulario, oraciones. "
-        "Devuelve exactamente este esquema: "
-        '{"exercises":[{"tipo":"multiple_choice","skill":"casos","nivel":1,'
-        '"prompt":"...","opciones":["a","b","c","d"],"correctas":["b"],"explicacion":"..."},'
-        '{"tipo":"ai_free_text","skill":"oraciones","nivel":1,"prompt":"...","explicacion":"..."}]}'
+        f"Propón UNA tarea de escritura en ruso nivel A{nivel}. "
+        "Debe incluir: un tema concreto, 5 o 6 palabras obligatorias en ruso, "
+        "y un mínimo de palabras entre 80 y 120. "
+        'Devuelve exactamente: {"tema":"...","palabras":["...","...","...","...","..."],'
+        '"min":100,"skill":"oraciones"}'
     )
     content = _chat_any(
         [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        max_tokens=6000,
+        max_tokens=1500,
     )
     data = extract_json(content or "")
-    if not data or not isinstance(data.get("exercises"), list):
-        return []
-    out: list[dict[str, Any]] = []
-    for ex in data["exercises"]:
-        if not isinstance(ex, dict):
-            continue
-        if ex.get("tipo") in ("multiple_choice", "multiple_select"):
-            _normalize_correctas(ex)
-        if _valid_exercise(ex):
-            out.append(ex)
-    return out[:n]
+    if not data:
+        return None
+    tema = data.get("tema")
+    palabras = data.get("palabras")
+    try:
+        min_words = int(data.get("min", 100))
+    except (TypeError, ValueError):
+        min_words = 100
+    if not isinstance(tema, str) or not tema.strip():
+        return None
+    if not isinstance(palabras, list) or not all(isinstance(p, str) for p in palabras):
+        return None
+    skill = data.get("skill") if data.get("skill") in SKILLS else "oraciones"
+    return {
+        "tema": tema.strip(),
+        "palabras": palabras[:6],
+        "min": max(40, min(min_words, 200)),
+        "skill": skill,
+    }
 
 
 def grade_free_text(prompt: str, answer: str, lang: str = "ru") -> dict[str, Any] | None:

@@ -124,15 +124,21 @@ CREATE TABLE IF NOT EXISTS writing_submissions (
     missing_words text[] NOT NULL DEFAULT '{}',
     meets_min   boolean NOT NULL,
     skill       text,
-    source      text NOT NULL DEFAULT 'free' CHECK (source IN ('free', 'weekly')),
+    source      text NOT NULL DEFAULT 'free' CHECK (source IN ('free', 'weekly', 'ai')),
+    ai_score    integer,
+    ai_feedback text,
+    ai_corrected text,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE writing_submissions ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'free';
+ALTER TABLE writing_submissions ADD COLUMN IF NOT EXISTS ai_score integer;
+ALTER TABLE writing_submissions ADD COLUMN IF NOT EXISTS ai_feedback text;
+ALTER TABLE writing_submissions ADD COLUMN IF NOT EXISTS ai_corrected text;
 ALTER TABLE writing_submissions
     DROP CONSTRAINT IF EXISTS writing_submissions_source_check;
 ALTER TABLE writing_submissions
-    ADD CONSTRAINT writing_submissions_source_check CHECK (source IN ('free', 'weekly'));
+    ADD CONSTRAINT writing_submissions_source_check CHECK (source IN ('free', 'weekly', 'ai'));
 
 -- Progreso por skill (UC-006).
 CREATE TABLE IF NOT EXISTS skill_progress (

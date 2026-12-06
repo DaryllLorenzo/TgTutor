@@ -48,7 +48,6 @@ from repositories import (
     clear_pending_writing,
     daily_progress,
     days_since_last_attempt,
-    ensure_ai_exercises,
     get_or_create_user,
     get_writing,
     insert_attempt,
@@ -74,32 +73,8 @@ ADMIN_ID = os.environ.get("ADMIN_TELEGRAM_ID") or os.environ.get("ADMIN_ID")
 VOICE_BASE_CHANCE = float(os.environ.get("VOICE_BASE_CHANCE", "0.03"))
 VOICE_COOLDOWN_DAYS = int(os.environ.get("VOICE_COOLDOWN_DAYS", "7"))
 TEST_AUDIO = os.environ.get("TEST_AUDIO", "").strip().lower() == "true"
-AI_DAILY_EXERCISES = int(os.environ.get("AI_DAILY_EXERCISES", "8"))
 REPO_ROOT = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
-
-_ai_lock = threading.Lock()
-_ai_generating = False
-
-
-def maybe_generate_ai(lang: str) -> None:
-    """Lanza la generación de ejercicios de IA en background (no bloquea /practicar)."""
-    global _ai_generating
-    with _ai_lock:
-        if _ai_generating:
-            return
-        _ai_generating = True
-
-    def run() -> None:
-        global _ai_generating
-        try:
-            ensure_ai_exercises(lang, AI_DAILY_EXERCISES)
-        except Exception:  # noqa: BLE001 - la IA es best-effort
-            logger.warning("AI exercise generation failed", exc_info=True)
-        finally:
-            _ai_generating = False
-
-    threading.Thread(target=run, daemon=True).start()
 
 
 # --------------------------------------------------------------------------- helpers
@@ -193,7 +168,6 @@ def menu_markup() -> InlineKeyboardMarkup:
 
 async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skill: str | None = None) -> None:
     user = ensure_user(update)
-    maybe_generate_ai(user["target_language"])
     progress = daily_progress(user["id"])
     if progress["total"] >= DAILY_LIMIT:
         text = (
@@ -419,6 +393,21 @@ async def escribir_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     await update.effective_message.reply_text(format_task(task, source="free"))
 
 
+async def texto_ai_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Pide a la IA un tema de escritura; luego corrige lo que escribas."""
+    if not is_private(update) or not is_allowed(update):
+        return
+    user = ensure_user(update)
+    task = ai.suggest_writing_task(user["target_language"])
+    if not task:
+        await update.effective_message.reply_text(
+            "⚠️ No se pudo generar la tarea con IA ahora. Probá de nuevo en un momento."
+        )
+        return
+    assign_writing(user["id"], task, "ai")
+    await update.effective_message.reply_text(format_task(task, source="ai"))
+
+
 async def textos_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
         return
@@ -570,11 +559,29 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         lowered = text.lower()
         missing = [word for word in task["palabras"] if word.lower() not in lowered]
         count = len(text.split())
-        meets = count >= task["min"] and not missing
+        structural_ok = count >= task["min"] and not missing
         source = task.get("source", "free")
+
+        ai_grade = None
+        if source == "ai":
+            ai_grade = await asyncio.to_thread(
+                ai.grade_free_text, task["tema"], text, user["target_language"]
+            )
+        meets = structural_ok and (ai_grade is None or bool(ai_grade.get("correct")))
+
+        ai_score = None
+        if ai_grade and ai_grade.get("score") is not None:
+            try:
+                ai_score = int(ai_grade["score"])
+            except (TypeError, ValueError):
+                ai_score = None
+
         result = save_writing(
             user["id"], task["tema"], task["palabras"], task["min"], text,
             count, missing, meets, task["skill"], source=source,
+            ai_score=ai_score,
+            ai_feedback=ai_grade.get("feedback") if ai_grade else None,
+            ai_corrected=ai_grade.get("corrected") if ai_grade else None,
         )
         clear_pending_writing(user["id"])
         history = writing_history(user["id"], 3)
@@ -585,6 +592,15 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         ]
         if missing:
             lines.append("Faltaron: " + ", ".join(missing))
+        if ai_grade:
+            if ai_score is not None:
+                lines.append(f"IA: {ai_score}/100")
+            if ai_grade.get("feedback"):
+                lines.append(ai_grade["feedback"])
+            if ai_grade.get("corrected"):
+                lines.append(f"✍️ {ai_grade['corrected']}")
+        elif source == "ai":
+            lines.append("⚠️ No se pudo corregir con IA ahora; el texto quedó guardado.")
         lines.append(f"ID de entrega: #{result['id']}")
         lines.append("Últimos textos: " + ", ".join(f"#{h['id']} ({h['word_count']} pal.)" for h in history))
         await update.message.reply_text("\n".join(lines))
@@ -608,6 +624,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("progreso", progreso_command))
     app.add_handler(CommandHandler("perfil", perfil_command))
     app.add_handler(CommandHandler("escribir", escribir_command))
+    app.add_handler(CommandHandler("texto-ai", texto_ai_command))
     app.add_handler(CommandHandler("textos", textos_command))
     app.add_handler(CallbackQueryHandler(on_callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
