@@ -76,9 +76,10 @@ El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `15`): al alcanzarl
 
 El disparo del recordatorio vive en **cron-job.org** (los workflows de GitHub quedaron sólo como `workflow_dispatch`). Job `9020452`:
 
-- `POST https://tgtutor-1.onrender.com/cron/reminder`
+- `GET https://tgtutor-1.onrender.com/cron/reminder` (también acepta `POST`)
 - Header `Authorization: Bearer <CRON_SECRET>`
 - Zona `America/Bogota`, cada 15 min de 03:00 a 06:45.
+- El `GET` es a propósito: Render free retiene un GET durante el cold start y lo ejecuta al despertar; un POST se corta en ~1 s y no despierta la instancia.
 
 ## Pipeline de ejercicios
 

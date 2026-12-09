@@ -812,11 +812,24 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _reminder(self) -> None:
+        expected = os.environ.get("CRON_SECRET")
+        header = self.headers.get("Authorization", "")
+        if not expected or header != f"Bearer {expected}":
+            self._json(401, {"ok": False, "error": "unauthorized"})
+            return
+        self._json(200, {"ok": True, **send_daily_reminders()})
+
     def do_GET(self) -> None:
         if self.path == "/health":
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b"ok")
+        elif self.path == "/cron/reminder":
+            # Render free retiene el GET durante el cold start y lo ejecuta
+            # cuando la instancia está lista; el POST se corta antes de
+            # despertarla. El cron usa GET para que un solo request baste.
+            self._reminder()
         else:
             self.send_error(404)
 
@@ -824,12 +837,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         if self.path != "/cron/reminder":
             self.send_error(404)
             return
-        expected = os.environ.get("CRON_SECRET")
-        header = self.headers.get("Authorization", "")
-        if not expected or header != f"Bearer {expected}":
-            self._json(401, {"ok": False, "error": "unauthorized"})
-            return
-        self._json(200, {"ok": True, **send_daily_reminders()})
+        self._reminder()
 
     def log_message(self, format: str, *args: object) -> None:
         pass
