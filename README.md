@@ -7,7 +7,7 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 - Python 3.14 + `python-telegram-bot` (modo polling)
 - Neon Postgres: `DATABASE_URL`
 - Render Web Service (free) en `https://tgtutor-1.onrender.com`
-- cron-job.org: disparo del recordatorio (cada 15 min, 03:00–06:45 local)
+- GitHub Actions (`reminder-cron.yml`): disparo del recordatorio (cada 15 min, 03:00–06:45 local); el envío corre en el runner
 - `uv` para dependencias y entorno
 
 ## Fase 1: qué se cubre
@@ -46,7 +46,7 @@ docs/specs/             UC-001 a UC-007 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
 docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md (incluye genero/ y plural/)
 voices/Любава/          15 mp3 + Любава.md (textos, traducción y probabilidades)
-.github/workflows/      reminder.yml y keepalive.yml (sólo workflow_dispatch; el cron vive en cron-job.org)
+.github/workflows/      reminder-cron.yml (recordatorio programado en el runner) + reminder.yml y keepalive.yml (manuales)
 ```
 
 ### Comandos del bot
@@ -75,14 +75,13 @@ El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `20`): al alcanzarl
 
 La **maestría** se ajusta con `MASTERY_MIN_SCORE` (4), `MASTERY_MIN_CORRECT` (4), `MASTERY_MIN_ACCURACY` (0.85), `MASTERY_MIN_INTERVAL` (21 días), `MASTERY_MIN_EASE` (2.5), `MASTERY_INTERVAL_DAYS` (90) y `MASTERY_MAX_INTERVAL` (365). Una tarjeta dominada sale del pool diario y vuelve sólo cada ~90 días; un fallo la devuelve al pool. `/progreso` muestra cuántos ejercicios llevás dominados.
 
-### Recordatorio: cron-job.org
+### Recordatorio: GitHub Actions
 
-El disparo del recordatorio vive en **cron-job.org** (los workflows de GitHub quedaron sólo como `workflow_dispatch`). Job `9020452`:
+El disparo del recordatorio vive en **GitHub Actions**: el workflow `reminder-cron.yml` corre cada 15 min (03:00–06:45 `America/Bogota`) y ejecuta `scripts/remind.py`, que llama a `send_daily_reminders()` en el runner (Neon + Telegram directos, sin pasar por Render). Requiere los secrets `DATABASE_URL` y `TELEGRAM_BOT_TOKEN`.
 
-- `GET https://tgtutor-1.onrender.com/cron/reminder` (también acepta `POST`)
-- Header `Authorization: Bearer <CRON_SECRET>`
-- Zona `America/Bogota`, cada 15 min de 03:00 a 06:45.
-- El `GET` es a propósito: Render free retiene un GET durante el cold start y lo ejecuta al despertar; un POST se corta en ~1 s y no despierta la instancia.
+No se usa cron-job.org (job `9020452` deshabilitado): no puede despertar una instancia free de Render dormida. Durante el cold start, Render responde un 502 HTML que cron-job.org aborta («output too large», issue [pschlan/cron-job.org#438](https://github.com/pschlan/cron-job.org/issues/438)) y el request nunca llega a la app, sea GET o POST.
+
+El endpoint `GET`/`POST /cron/reminder` (con `Authorization: Bearer <CRON_SECRET>`) queda disponible para disparos manuales; el workflow `reminder.yml` lo usa como fallback. El `GET` manual sí despierta la instancia: Render lo retiene durante el cold start y lo ejecuta al estar lista.
 
 ## Pipeline de ejercicios
 

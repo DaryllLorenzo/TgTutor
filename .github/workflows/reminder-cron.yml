@@ -1,0 +1,34 @@
+name: reminder-cron
+
+# Recordatorio diario (UC-001): corre el envío en el runner de GitHub
+# Actions, sin pasar por Render. Motivo: cron-job.org no puede despertar
+# una instancia free dormida (durante el cold start Render responde un
+# 502 HTML que cron-job.org aborta con "output too large"), así que el
+# trigger anterior (cron-job.org -> /cron/reminder) nunca llegaba.
+# El endpoint /cron/reminder queda para disparos manuales.
+on:
+  schedule:
+    # Cada 15 min, 03:00-06:45 America/Bogota (= 08:00-11:45 UTC; Bogotá
+    # no observa horario de verano).
+    - cron: '0,15,30,45 8-11 * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: reminder-cron
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Instalar dependencias
+        run: pip install "psycopg[binary]>=3.2" "python-dotenv>=1.0" "python-telegram-bot[webhooks]>=22" "pyyaml>=6"
+      - name: Enviar recordatorio
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python scripts/remind.py

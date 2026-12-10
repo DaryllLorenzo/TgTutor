@@ -8,54 +8,54 @@
 | Topic | recordatorios |
 | Status | Implemented |
 | Owner | Tú (proyecto personal) |
-| Last updated | 2026-12-09 |
+| Last updated | 2026-12-10 |
 | Related invariants | N/A |
 
 ## 1. Goal and Trigger
 
 **Goal:** El usuario recibe a su hora configurada (default 07:00) un mensaje en Telegram con el plan del día y un ejercicio de calentamiento, sin haber tenido que abrir la app.
-**Trigger:** Ejecución programada de **cron-job.org** (cada 15 min, 03:00–06:45 America/Bogota) que hace `GET /cron/reminder` al servicio de Render (también acepta `POST`).
-**Actors:** cron-job.org (cron), Sistema (bot Python en Render), Usuario (receptor), Neon (persistencia).
+**Trigger:** Ejecución programada de **GitHub Actions** (cada 15 min, 03:00–06:45 America/Bogota) que corre `scripts/remind.py` → `send_daily_reminders()` en el runner (Neon + Telegram directos). El endpoint `/cron/reminder` queda para disparos manuales.
+**Actors:** GitHub Action (cron), Sistema (reminder en el runner; bot Python en Render para el disparo manual), Usuario (receptor), Neon (persistencia).
 
 ## 2. Preconditions
 
 - Usuario registrado (UC-003) con `timezone` y `reminder_enabled = true`.
-- Endpoint `/cron/reminder` desplegado y protegido con `CRON_SECRET` (env var en Render y header del job de cron-job.org).
-- `DATABASE_URL` (Neon) accesible desde Render.
-- Job `9020452` de cron-job.org habilitado.
+- Secrets `DATABASE_URL` y `TELEGRAM_BOT_TOKEN` cargados en GitHub (para el disparo programado); endpoint `/cron/reminder` protegido con `CRON_SECRET` (para el manual).
+- `DATABASE_URL` (Neon) accesible.
+- Workflow `.github/workflows/reminder-cron.yml` con `schedule` activo en el repositorio.
 
 ## 3. Main Success Scenario
 
-1. **cron-job.org** ejecuta el job a la hora programada y envía `GET /cron/reminder` con `Authorization: Bearer <CRON_SECRET>`.
-2. El **Sistema** valida el secreto y consulta en Neon si el usuario ya completó al menos un ejercicio hoy (fecha local del usuario).
+1. **GitHub Actions** ejecuta el workflow a la hora programada y corre `scripts/remind.py`, que llama a `send_daily_reminders()` con `DATABASE_URL` y `TELEGRAM_BOT_TOKEN` de los secrets. (Disparo manual equivalente: `GET /cron/reminder` con `Authorization: Bearer <CRON_SECRET>`.)
+2. El **Sistema** valida (en el manual) el secreto y consulta en Neon si el usuario ya completó al menos un ejercicio hoy (fecha local del usuario).
 3. El **Sistema** arma el plan del día (5 bloques de 5 min: conjugaciones, casos, verbos, vocabulario, oraciones) y selecciona 1 ejercicio de calentamiento vía UC-002.
 4. El **Sistema** envía el mensaje a Telegram con el plan y el ejercicio, y registra el evento `reminder_sent` en `events`.
-5. **cron-job.org** recibe `200 OK` y cierra la ejecución como exitosa.
+5. El **GitHub Action** imprime el resumen y termina el run (en rojo si `failed > 0`); en el manual, `cron-job.org`/el cliente recibe `200 OK`.
 
 ## 4. Alternative Flows
 
 ### 4a. Usuario ya estudió hoy
 
 - **Condition:** Existe al menos un `exercise_attempt` del usuario con fecha local = hoy.
-- **Flow:** El **Sistema** responde `200 {"ok":true,"skipped":"already_studied"}` y envía un mensaje breve de refuerzo ("Ya cumpliste hoy 🔥 racha: N días") sin plan.
+- **Flow:** El **Sistema** responde `200 {"ok":true,"skipped":"already_studied"}` (manual) y envía un mensaje breve de refuerzo ("Ya cumpliste hoy 🔥 racha: N días") sin plan.
 - **Outcome:** Partial — no se envía plan, sí un mensaje motivacional.
 
-### 4b. Secreto inválido o ausente
+### 4b. Secreto inválido o ausente (solo disparo manual por endpoint)
 
 - **Condition:** Falta header o `CRON_SECRET` no coincide.
 - **Flow:** El **Sistema** responde `401` y registra `cron_rejected` con la IP.
 - **Outcome:** Failure — no se envía nada al usuario.
 
-### 4c. Cold start de Render (bot dormido)
+### 4c. Cold start de Render (solo disparo manual por endpoint)
 
 - **Condition:** El servicio gratuito estaba suspendido y la primera petición tarda ~20–60 s.
-- **Flow:** Render **retiene el `GET`** en el edge y lo ejecuta cuando la instancia está lista; el `requestTimeout` del job es 120 s. Un `POST` en cambio se corta en ~1 s y no despierta la instancia, por eso el cron usa `GET`.
-- **Outcome:** Success si el `GET` completa dentro de los 120 s; Failure si el job queda deshabilitado o el servicio no responde (ver 4d).
+- **Flow:** El disparo **programado no pasa por Render** (corre en el runner), así que no depende del cold start. Solo el disparo manual vía `/cron/reminder` (o el workflow `reminder.yml`) paga el arranque: Render retiene el `GET` y lo ejecuta cuando la instancia está lista. Por eso el endpoint manual usa `GET`.
+- **Outcome:** Success si el `GET` manual completa; el camino programado no se ve afectado.
 
-### 4d. Job de cron-job.org deshabilitado
+### 4d. Schedule de GitHub Actions deshabilitado
 
-- **Condition:** El job `9020452` está `disabled` o cron-job.org lo deshabilita tras fallos.
-- **Flow:** Ninguna petición llega al bot; el usuario no recibe recordatorio.
+- **Condition:** El `schedule` del workflow está desactivado, o GitHub lo pausa tras 60 días sin actividad en el repo.
+- **Flow:** Ninguna ejecución llega al envío; el usuario no recibe recordatorio.
 - **Outcome:** Failure — el sistema no detecta el fallo por sí solo (ver Open Questions).
 
 ## 5. Postconditions
@@ -68,14 +68,14 @@
 - **BR-01:** La hora del recordatorio es configurable por usuario (`users.reminder_time`, default `07:00`) en su `timezone`. (paso 1)
 - **BR-02:** No se envía plan si el usuario ya completó al menos un ejercicio hoy en su fecha local. (paso 2 / 4a)
 - **BR-03:** `/cron/reminder` exige `CRON_SECRET` en `Authorization: Bearer`. (paso 2 / 4b)
-- **BR-04:** El cron usa `GET` con `requestTimeout` de 120 s para absorber el cold start. (paso 4c)
+- **BR-04:** El disparo programado corre en el runner de GitHub Actions (`scripts/remind.py`); no depende de despertar Render. El endpoint manual acepta `GET` y `POST`. (paso 1 / 4c)
 - **BR-05:** El mensaje del plan debe incluir 5 bloques y un enlace/botón "Comenzar" al primer ejercicio. (paso 4)
 
 ## 7. Observable Evidence and Tests
 
 - **Events:** `reminder_sent {user_id, plan_id, sent_at, timezone}`, `reminder_skipped {user_id, reason}`, `cron_rejected {ip, reason}`, `cron_failed {attempt, error}`.
-- **CLI / API:** `GET /cron/reminder` (o `POST`) → `200 {"ok":true,"sent":1}` o `200 {"ok":true,"skipped":"already_studied"}`; `401` si secreto inválido; `5xx` si Neon caído.
-- **Files:** job `9020452` de cron-job.org; historial de ejecuciones accesible en cron-job.org.
+- **CLI / API:** workflow programado `reminder-cron.yml` → imprime `{"sent": N, "skipped": N, "failed": N, "writing": N}` (exit 1 si `failed > 0`); endpoint manual `GET /cron/reminder` (o `POST`) → `200 {"ok":true,...}`; `401` si secreto inválido; `5xx` si Neon caído.
+- **Files:** `.github/workflows/reminder-cron.yml` y `scripts/remind.py` versionados; log del run accesible en GitHub Actions.
 - **Tests:** `test_reminder_sent_when_not_studied`, `test_reminder_skipped_when_studied`, `test_cron_rejects_bad_secret`, `test_cron_get_and_post`.
 
 ## 8. Out of Scope
@@ -86,12 +86,13 @@
 
 ## 9. Open Questions
 
-- ¿Cómo detectar que el job quedó deshabilitado? Propuesta: activar las notificaciones de fallo de cron-job.org y/o un heartbeat semanal que alerte si no hubo `reminder_sent` en 2 días.
+- ¿Cómo detectar que el schedule quedó deshabilitado (o pausado por GitHub tras 60 días sin actividad)? Propuesta: un heartbeat que alerte si no hubo `reminder_sent` en 2 días.
 - ¿Reenviar el plan si el usuario no interactúa en X horas? Pendiente de definir.
 
 ## 10. Notas de implementación (Fase 1)
 
-- `GET /cron/reminder` (o `POST`) ya envía el mensaje real: consulta los usuarios con `reminder_enabled`, arma el plan de 5 bloques y un calentamiento vía UC-002/UC-005, envía por Telegram y registra `reminder_sent` o `reminder_skipped`.
+- El disparo programado corre en GitHub Actions (`scripts/remind.py` → `send_daily_reminders()`); el endpoint `GET|POST /cron/reminder` queda para disparos manuales y aplica la misma lógica.
+- Cron-job.org (job `9020452`) quedó **deshabilitado**: no puede despertar una instancia free de Render dormida. Durante el cold start, Render responde un 502 HTML que cron-job.org aborta con «output too large» (status 6, issue [pschlan/cron-job.org#438](https://github.com/pschlan/cron-job.org/issues/438)) y el request nunca llega a la app, sea GET o POST.
 - En modo polling el envío usa una instancia de `Bot` por ejecución (no depende del loop de la app principal).
-- La respuesta al cron devuelve `{"ok": true, "sent": N, "skipped": N, "failed": N, "writing": N}`.
-- Los **sábados** (fecha local del usuario) el mismo cron envía además la tarea de escritura semanal (una por semana; `writing_submitted_this_week` evita repetir) y la registra como `writing_assigned`. La tarea queda en `users.pending_writing` para que el bot la lea al recibir el texto, aunque el envío venga del proceso de cron.
+- La respuesta devuelve `{"ok": true, "sent": N, "skipped": N, "failed": N, "writing": N}`.
+- Los **sábados** (fecha local del usuario) el mismo disparo envía además la tarea de escritura semanal (una por semana; `writing_submitted_this_week` evita repetir) y la registra como `writing_assigned`. La tarea queda en `users.pending_writing` para que el bot la lea al recibir el texto.
