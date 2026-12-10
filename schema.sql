@@ -110,6 +110,12 @@ CREATE TABLE IF NOT EXISTS cards (
     UNIQUE (user_id, exercise_id)
 );
 
+-- UC-002: contadores de intentos/aciertos y retiro por maestría.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS seen_count integer NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS correct_count integer NOT NULL DEFAULT 0;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS mastered_at timestamptz;
+CREATE INDEX IF NOT EXISTS idx_cards_mastered ON cards (user_id, mastered_at);
+
 -- Un intento por respuesta (UC-005). Se registra ANTES de actualizar la card.
 CREATE TABLE IF NOT EXISTS exercise_attempts (
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -126,6 +132,32 @@ CREATE TABLE IF NOT EXISTS exercise_attempts (
 ALTER TABLE exercise_attempts ADD COLUMN IF NOT EXISTS skill text;
 UPDATE exercise_attempts a SET skill = e.skill
 FROM exercises e WHERE e.id = a.exercise_id AND a.skill IS NULL;
+
+-- Backfill UC-002: reconstruye seen_count/correct_count de tarjetas existentes
+-- desde el historial de intentos (sólo si aún no tienen contadores).
+UPDATE cards c SET
+    seen_count = s.n,
+    correct_count = s.c
+FROM (
+    SELECT user_id, exercise_id, count(*) AS n,
+           count(*) FILTER (WHERE is_correct) AS c
+    FROM exercise_attempts
+    GROUP BY user_id, exercise_id
+) s
+WHERE s.user_id = c.user_id AND s.exercise_id = c.exercise_id
+  AND c.seen_count = 0 AND c.correct_count = 0;
+
+-- Backfill UC-002: marca como dominadas las tarjetas que ya cumplen la regla
+-- por defecto (mastery_score >= 4, 4+ aciertos, precisión >= 85%, intervalo
+-- >= 21 días, ease >= 2.5). Si cambiás los umbrales por entorno, esta
+-- migración no los conoce: se recalcula en la próxima revisión.
+UPDATE cards SET mastered_at = now()
+WHERE mastered_at IS NULL
+  AND correct_count >= 4
+  AND (seen_count + correct_count) / 2.0 >= 4
+  AND correct_count::numeric / GREATEST(seen_count, 1) >= 0.85
+  AND interval_days >= 21
+  AND ease_factor >= 2.5;
 
 -- Textos largos de escritura (fin de semana / práctica libre).
 CREATE TABLE IF NOT EXISTS writing_submissions (

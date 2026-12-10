@@ -10,6 +10,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 
 from db import get_connection
+from srs import RULES
 
 SETTINGS_FIELDS = {
     "timezone", "reminder_time", "reminder_enabled", "target_language", "ui_language",
@@ -24,7 +25,8 @@ USER_COLUMNS = (
 )
 CARD_COLUMNS = (
     "id, user_id, exercise_id, skill, lang, state, interval_days, ease_factor, "
-    "repetitions, lapses, next_review_at, last_result, created_at, updated_at"
+    "repetitions, lapses, seen_count, correct_count, mastered_at, next_review_at, "
+    "last_result, created_at, updated_at"
 )
 WRITING_COLUMNS = (
     "id, user_id, prompt, words, min_words, text, word_count, missing_words, "
@@ -162,6 +164,32 @@ def seen_exercise_ids(user_id: int) -> set[str]:
         return {row[0] for row in cur.fetchall()}
 
 
+def user_cards(user_id: int) -> dict[str, dict[str, Any]]:
+    """Estado de todas las tarjetas del usuario, indexado por exercise_id.
+
+    La selección (UC-002 BR-07) lo usa para priorizar no vistos / no dominados y
+    para no volver a mostrar lo recién repasado.
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT exercise_id, skill, state, interval_days, ease_factor, repetitions, "
+            "lapses, seen_count, correct_count, mastered_at, next_review_at, updated_at "
+            "FROM cards WHERE user_id = %s",
+            (user_id,),
+        )
+        return {row["exercise_id"]: row for row in cur.fetchall()}
+
+
+def mastered_count(user_id: int) -> int:
+    """Cuántos ejercicios el usuario ya domina (retirados del pool diario)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM cards WHERE user_id = %s AND mastered_at IS NOT NULL",
+            (user_id,),
+        )
+        return cur.fetchone()[0]
+
+
 def studied_today(user_id: int) -> bool:
     """True si hay al menos un intento en la fecha local del usuario."""
     with get_connection() as conn, conn.cursor() as cur:
@@ -197,7 +225,7 @@ def fetch_exercises(
     """Ejercicios activos. `en_practica` filtra el pool (None = sin filtro)."""
     where = ["activo = TRUE", "lang = %s"]
     params: list[Any] = [lang]
-    if ids:
+    if ids is not None:
         where.append("id = ANY(%s)")
         params.append(ids)
     if skill:
@@ -292,29 +320,42 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
         if cur.fetchone():
             return {
                 "state": card["state"], "interval_days": card["interval_days"],
-                "ease_factor": float(card["ease_factor"]), "skipped": "already_reviewed_today",
+                "ease_factor": float(card["ease_factor"]),
+                "mastered": card["mastered_at"] is not None,
+                "skipped": "already_reviewed_today",
             }
 
         ease = float(card["ease_factor"])
         interval = int(card["interval_days"])
+        seen_count = int(card["seen_count"]) + 1
+        correct_count = int(card["correct_count"]) + (1 if correct else 0)
+        mastered = card["mastered_at"] is not None
         if correct:
             new_interval = max(1, round(interval * ease)) if interval > 0 else 1
             new_ease = min(2.8, round(ease + 0.1, 2))
             repetitions = card["repetitions"] + 1
             lapses = card["lapses"]
+            # UC-002 BR-08: la maestría se evalúa con los contadores ya actualizados.
+            if RULES.is_mastered(correct_count, seen_count, new_interval, new_ease):
+                new_interval = RULES.maintenance_interval(new_interval)
+                mastered = True
             state = "review" if new_interval > 1 else "learning"
         else:
             new_interval = 1
             new_ease = max(1.3, round(ease - 0.2, 2))
             repetitions = card["repetitions"]
             lapses = card["lapses"] + 1
+            mastered = False  # un fallo devuelve la tarjeta al pool normal
             state = "relearning"
 
         cur.execute(
             "UPDATE cards SET state = %s, interval_days = %s, ease_factor = %s, "
-            "repetitions = %s, lapses = %s, next_review_at = now() + (%s * interval '1 day'), "
+            "repetitions = %s, lapses = %s, seen_count = %s, correct_count = %s, "
+            "mastered_at = CASE WHEN %s THEN COALESCE(mastered_at, now()) ELSE NULL END, "
+            "next_review_at = now() + (%s * interval '1 day'), "
             "last_result = %s, updated_at = now() WHERE id = %s",
-            (state, new_interval, new_ease, repetitions, lapses, new_interval, correct, card["id"]),
+            (state, new_interval, new_ease, repetitions, lapses, seen_count,
+             correct_count, mastered, new_interval, correct, card["id"]),
         )
         # UC-006 BR-01: XP según el estado de la card ANTES de revisar.
         xp = {"review": 10, "learning": 5, "new": 2}.get(card["state"], 2) if correct else 0
@@ -338,7 +379,8 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
                 "new_interval": new_interval, "ease_factor": new_ease, "state": state,
             }, ensure_ascii=False)),
         )
-    return {"state": state, "interval_days": new_interval, "ease_factor": new_ease}
+    return {"state": state, "interval_days": new_interval, "ease_factor": new_ease,
+            "mastered": mastered}
 
 
 def skill_breakdown(user_id: int, today: bool = False) -> list[dict[str, Any]]:

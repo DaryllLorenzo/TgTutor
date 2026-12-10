@@ -14,7 +14,7 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 
 1. **Recordatorio diario** — en la ventana 03:00–07:00 local (configurable por usuario) llega un mensaje con el plan del día y un ejercicio de calentamiento. Se envía una sola vez al día; si ya estudiaste, no se envía el plan.
 2. **Plan de 5 bloques** — conjugación, casos, verbos, vocabulario y oraciones. Cinco bloques de 5 minutos.
-3. **Repetición espaciada** — cada respuesta actualiza una tarjeta: correcto alarga el intervalo, incorrecto lo reinicia a 1 día. "Lo que toca hoy" se ordena por fecha de repaso.
+3. **Repetición espaciada + maestría** — cada respuesta actualiza una tarjeta: correcto alarga el intervalo, incorrecto lo reinicia a 1 día. "Lo que toca hoy" se ordena por fecha de repaso; cuando una tarjeta se domina (4+ aciertos, precisión ≥85%, intervalo ≥21 días) deja de salir a diario y vuelve sólo como repaso de mantenimiento. El detalle está en `docs/specs/UC-002-repeticion-espaciada.md`.
 4. **Usuarios y ajustes** — `/start` registra al usuario; `/config` ajusta zona horaria, hora del recordatorio e idioma de la interfaz.
 5. **Idioma objetivo** — fase 1 solo ruso (`ru`), con la estructura preparada para agregar más idiomas sin mezclar contenido ni perder progreso.
 6. **Ejercicios** — cuatro tipos: `fill_blank`, `multiple_choice`, `multiple_select` y `free_text` con comparación normalizada (sin IA).
@@ -37,6 +37,7 @@ bot.py                  handlers de Telegram + /health + /cron/reminder
 db.py                   conexión a Neon con psycopg
 repositories.py         usuarios, intentos y tarjetas (UC-003/005/002)
 practice.py             selección, formato y evaluación de ejercicios
+srs.py                  reglas de maestría y repaso de mantenimiento (UC-002)
 normalize.py            normalizadores de respuestas
 ai.py                   cliente OpenRouter (sugerir tema + corregir texto libre)
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
@@ -70,7 +71,9 @@ Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u ora
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
-El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `15`): al alcanzarlo el bot responde "Ya practicaste suficiente por hoy. Descansa ❤️" y no envía más ejercicios ese día. Se ajusta sólo con la variable de entorno, sin tocar código.
+El **tope diario** de `/practicar` es `DAILY_LIMIT` (default `20`): al alcanzarlo el bot responde "Ya practicaste suficiente por hoy. Descansa ❤️" y no envía más ejercicios ese día. Se ajusta sólo con la variable de entorno, sin tocar código.
+
+La **maestría** se ajusta con `MASTERY_MIN_SCORE` (4), `MASTERY_MIN_CORRECT` (4), `MASTERY_MIN_ACCURACY` (0.85), `MASTERY_MIN_INTERVAL` (21 días), `MASTERY_MIN_EASE` (2.5), `MASTERY_INTERVAL_DAYS` (90) y `MASTERY_MAX_INTERVAL` (365). Una tarjeta dominada sale del pool diario y vuelve sólo cada ~90 días; un fallo la devuelve al pool. `/progreso` muestra cuántos ejercicios llevás dominados.
 
 ### Recordatorio: cron-job.org
 
@@ -120,10 +123,17 @@ DATABASE_URL=postgresql://...
 TELEGRAM_BOT_TOKEN=123456:ABC...
 CRON_SECRET=...
 ADMIN_TELEGRAM_ID=123456789
-DAILY_LIMIT=15
+DAILY_LIMIT=20
 VOICE_BASE_CHANCE=0.03
 VOICE_COOLDOWN_DAYS=7
 TEST_AUDIO=false
+MASTERY_MIN_SCORE=4
+MASTERY_MIN_CORRECT=4
+MASTERY_MIN_ACCURACY=0.85
+MASTERY_MIN_INTERVAL=21
+MASTERY_MIN_EASE=2.5
+MASTERY_INTERVAL_DAYS=90
+MASTERY_MAX_INTERVAL=365
 OPEN_ROUTER_API_KEY=sk-or-...
 OPENROUTER_MODEL=baidu/ernie-5.5-flash-preview:free
 ```
@@ -139,7 +149,7 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel) y escritura larga guardada en BD.
 
-Hay 220 ejercicios activos: 100 del pool de práctica (20 sets × 5) cubriendo las 5 skills originales, más 120 de género/plural (60 palabras × 2) con `en_practica = false` para el comando `/genderandplurals`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
+Hay 240 ejercicios activos: 120 del pool de práctica (24 sets × 5) cubriendo las 5 skills originales —incluidos 4 sets nuevos de vida diaria: comida, ciudad, frases de conversación y rutina—, más 120 de género/plural (60 palabras × 2) con `en_practica = false` para el comando `/genderandplurals`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
 **IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 

@@ -90,4 +90,6 @@
 - Se registran los eventos `exercise_sent` y `exercise_attempted`, además del `exercise_attempt` en BD, antes de llamar a UC-002.
 - La `pista` del frontmatter **no** se muestra en el ejercicio: se pide con el botón `hint:<id>` (callback). El campo sigue siendo opcional y se guarda en `payload`.
 - Un ejercicio ya respondido en la fecha local del usuario no se vuelve a seleccionar ese día (además de la regla BR-05 de UC-002).
-- Cada respuesta muestra progreso diario: total sobre `DAILY_LIMIT` (tope diario, default 15), correctas e incorrectas; también disponible con `/progreso`.
+- Cada respuesta muestra progreso diario: total sobre `DAILY_LIMIT` (tope diario, default 20), correctas e incorrectas; también disponible con `/progreso`.
+- El botón **Siguiente** no fija el `skill`: la selección alterna skills para dar variedad. La prioridad completa (vencidas → nuevas → no dominadas) y la regla de maestría están en UC-002 §5–6.
+- Una tarjeta dominada (`mastered_at`) se retira del pool diario y sólo vuelve como repaso de mantenimiento; un fallo la devuelve al pool normal.

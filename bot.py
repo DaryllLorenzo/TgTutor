@@ -63,6 +63,7 @@ from repositories import (
     level_for,
     log_event,
     log_voice_sent,
+    mastered_count,
     profile_stats,
     recent_accuracy,
     review_card,
@@ -76,7 +77,7 @@ from repositories import (
 
 load_dotenv()
 
-DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "15"))
+DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "20"))
 GP_SKILLS = ("genero", "plural")
 GP_HEADER = (
     "🎯 Género y plural\n"
@@ -413,7 +414,7 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         f"(✅ {own['correct']} / ❌ {own['wrong']})"
     )
     markup = InlineKeyboardMarkup([
-        [InlineKeyboardButton("Siguiente ➡️", callback_data=f"next:{exercise['skill']}")]
+        [InlineKeyboardButton("Siguiente ➡️", callback_data="next")]
     ])
     message = update.callback_query.message if update.callback_query else update.message
     await message.reply_text(text, reply_markup=markup)
@@ -597,7 +598,8 @@ async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         f"📊 Progreso de hoy\n"
         f"Preguntas: {progress['total']}/{DAILY_LIMIT} (faltan {remaining}){cap}\n"
         f"✅ Bien: {progress['correct']}\n"
-        f"❌ Mal: {progress['wrong']}"
+        f"❌ Mal: {progress['wrong']}\n"
+        f"🏆 Dominados: {mastered_count(user['id'])}"
     )
 
 
