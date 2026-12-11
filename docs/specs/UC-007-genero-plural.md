@@ -64,10 +64,10 @@
 - **BR-02 (sin repetición diaria):** un ejercicio respondido en la fecha local no se vuelve a enviar ese día.
 - **BR-03 (skills):** los sets usan `skill = genero` y `skill = plural`; ambas se muestran en `/perfil`.
 - **BR-04 (XP):** se reutiliza `review_card` (UC-002/UC-006), por lo que el XP depende del estado de la tarjeta y el intento se registra antes de actualizarla.
-- **BR-05 (sesión):** los contadores bien/mal de la sesión viven en `context.user_data` (Fase 1: una sola instancia del bot); el resumen del día se calcula desde BD.
+- **BR-05 (sesión):** los contadores bien/mal de la sesión se persisten en `practice_sessions` (con caché en `context.user_data`), así sobreviven a reinicios y cortes de conexión; el resumen del día se calcula desde BD e incluye práctica + género/plural.
 - **BR-06 (Terminar):** cierra la sesión actual; no bloquea el comando ni el resto del día.
 - **BR-07 (fin de día):** si no quedan ejercicios, se muestra el resumen final y no se ofrecen más.
-- **BR-08 (tope diario):** esta serie no consume `DAILY_LIMIT`; `/progreso` y el tope de `/practicar` cuentan sólo `en_practica = true`.
+- **BR-08 (tope diario):** esta serie no consume `DAILY_LIMIT`; el tope de `/practicar` y el conteo de práctica cuentan sólo `en_practica = true`. `/progreso` y el feedback muestran además el acumulado total del día (práctica + género/plural) con aciertos, errores y puntaje.
 
 ## 7. Observable Evidence and Tests
 

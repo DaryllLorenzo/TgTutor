@@ -91,6 +91,20 @@ ALTER TABLE exercises
     ADD CONSTRAINT exercises_tipo_check
     CHECK (tipo IN ('fill_blank', 'multiple_choice', 'multiple_select', 'free_text', 'ai_free_text'));
 
+-- Sesión de práctica en curso. Se guarda en BD para que un reinicio o un corte
+-- de conexión no haga perder qué ejercicio estaba respondiendo el usuario ni
+-- los contadores de la serie de género/plural.
+CREATE TABLE IF NOT EXISTS practice_sessions (
+    user_id             bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    mode                text NOT NULL DEFAULT 'practice' CHECK (mode IN ('practice', 'gp')),
+    pending_exercise_id text REFERENCES exercises (id) ON UPDATE CASCADE ON DELETE SET NULL,
+    selected            integer[] NOT NULL DEFAULT '{}',
+    hint_shown          boolean NOT NULL DEFAULT FALSE,
+    gp_correct          integer NOT NULL DEFAULT 0,
+    gp_wrong            integer NOT NULL DEFAULT 0,
+    updated_at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- Repetición espaciada (UC-002). PK compuesta por usuario + ejercicio.
 CREATE TABLE IF NOT EXISTS cards (
     id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -57,13 +57,15 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/config` | Ver o cambiar ajustes: `tz`, `hora`, `recordatorio`, `idioma`. |
 | `/practicar` | Trae el siguiente ejercicio (primero las tarjetas que tocan hoy). |
 | `/genderandplurals` | Serie de género y plural: 3 opciones para el género y plural escrito con pista. No sale en `/practicar`; suma XP. |
-| `/progreso` | Muestra el progreso del día: total, correctas e incorrectas. |
+| `/progreso` | Muestra el progreso del día: práctica sobre el tope, aciertos, errores y puntaje total (práctica + género/plural). |
 | `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
 | `/textoia` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
-Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje.
+Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje. El feedback muestra el acumulado real del día (respuestas, ✅ aciertos, ❌ errores y 🎯 puntaje `aciertos/total`), sumando `/practicar` y `/genderandplurals`.
+
+La **sesión en curso** se guarda en `practice_sessions`: si Render se reinicia o se corta la conexión, el bot retoma el mismo ejercicio (y la selección parcial de `multiple_select`, la pista y los contadores de género/plural) en vez de olvidar qué estabas respondiendo. Al retomar, el feedback recuerda el prompt del ejercicio.
 
 `/genderandplurals` arma una serie aparte con 120 ejercicios (60 palabras × género + plural): te muestra la palabra en ruso con su significado en español, elegís masculino/femenino/neutro con 3 botones o escribís el plural (con **💡 Pista**). Cada respuesta suma XP a las skills `genero` y `plural`, se registra en `exercise_attempts` + `cards` y actualiza la sesión. No repite un ejercicio ya visto en el día local; si ya viste todos, responde «🎉 ¡Wow! Has terminado todos los ejercicios de hoy» con el resumen (bien/mal) y «regresa mañana». Cada feedback trae **Siguiente** y **Terminar**, y muestra el resumen de la sesión y del día. Estos ejercicios viven en sets con `en_practica: false`, así que nunca aparecen en `/practicar` (para incorporarlos en el futuro: cambiá el flag a `true` en el `.md` y volvé a aplicar el SQL).
 

@@ -53,20 +53,26 @@ from repositories import (
     active_voices,
     all_writings,
     assign_writing,
+    bump_gp_session,
+    clear_pending_exercise,
     clear_pending_writing,
     daily_progress,
     days_since_last_attempt,
+    fetch_exercise,
     get_or_create_user,
     get_writing,
     insert_attempt,
     last_voice_sent_at,
     level_for,
+    load_session,
     log_event,
     log_voice_sent,
     mastered_count,
     profile_stats,
     recent_accuracy,
+    reset_gp_session,
     review_card,
+    save_session,
     save_writing,
     skill_breakdown,
     update_user_settings,
@@ -78,7 +84,6 @@ from repositories import (
 load_dotenv()
 
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "20"))
-GP_SKILLS = ("genero", "plural")
 GP_HEADER = (
     "🎯 Género y plural\n"
     "Palabra en ruso + significado. Elegí el género o escribí el plural.\n"
@@ -188,7 +193,10 @@ async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skil
     if progress["total"] >= DAILY_LIMIT:
         text = (
             f"✅ Ya practicaste suficiente por hoy "
-            f"({progress['total']}/{DAILY_LIMIT}). Descansa ❤️"
+            f"({progress['total']}/{DAILY_LIMIT}). Descansa ❤️\n\n"
+            f"🎯 Puntaje de la práctica: "
+            f"{score_text(progress['correct'], progress['total'])}\n"
+            f"{day_summary_text(user['id'])}"
         )
         if update.callback_query:
             await update.callback_query.edit_message_text(text)
@@ -201,7 +209,7 @@ async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skil
         markup = None
     else:
         text, markup = format_exercise(exercise)
-        context.user_data["pending"] = {"exercise": exercise, "selected": set(), "mode": "practice"}
+        remember_pending(context, user["id"], exercise, mode="practice")
         log_event("exercise_sent", user["id"], {
             "exercise_id": exercise["id"], "type": exercise["tipo"], "skill": exercise["skill"],
         })
@@ -212,21 +220,89 @@ async def send_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE, skil
         await update.message.reply_text(text, reply_markup=markup)
 
 
-def gp_session_state(context: ContextTypes.DEFAULT_TYPE) -> dict[str, int]:
-    """Contadores de la sesión actual de /genderandplurals (en memoria)."""
-    session = context.user_data.get("gp_session")
-    if not isinstance(session, dict):
-        session = {"correct": 0, "wrong": 0}
-        context.user_data["gp_session"] = session
-    return session
+def score_text(correct: int, total: int) -> str:
+    pct = round(100 * correct / total) if total else 0
+    return f"{correct}/{total} ({pct}%)"
 
 
-def gp_progress_text(user: dict[str, Any], context: ContextTypes.DEFAULT_TYPE) -> str:
-    session = gp_session_state(context)
-    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
+def day_summary_text(user_id: int) -> str:
+    today = daily_progress(user_id, en_practica=None)
     return (
-        f"📊 Sesión: ✅ {session['correct']} bien · ❌ {session['wrong']} mal\n"
-        f"📅 Hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal"
+        f"📅 Hoy: {today['total']} respuestas · ✅ {today['correct']} · "
+        f"❌ {today['wrong']} · 🎯 {score_text(today['correct'], today['total'])}"
+    )
+
+
+def restore_pending(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, user_id: int | None = None,
+) -> tuple[dict[str, Any] | None, bool]:
+    """Devuelve el ejercicio en curso y si hubo que recuperarlo de la BD.
+
+    La caché en `context.user_data` es sólo un atajo: la sesión real vive en
+    `practice_sessions`, así un reinicio de Render no pierde el ejercicio.
+    """
+    cached = context.user_data.get("pending")
+    if isinstance(cached, dict) and cached.get("exercise"):
+        return cached, False
+    if user_id is None:
+        user_id = ensure_user(update)["id"]
+    session = load_session(user_id)
+    exercise_id = session["pending_exercise_id"]
+    if not exercise_id:
+        return None, False
+    exercise = fetch_exercise(exercise_id)
+    if exercise is None or not exercise["activo"]:
+        clear_pending_exercise(user_id)
+        return None, False
+    pending = {
+        "exercise": exercise,
+        "selected": set(session["selected"] or []),
+        "mode": session["mode"],
+        "hint_shown": session["hint_shown"],
+    }
+    context.user_data["pending"] = pending
+    return pending, True
+
+
+def remember_pending(
+    context: ContextTypes.DEFAULT_TYPE, user_id: int, exercise: dict[str, Any],
+    mode: str, selected: set[int] | None = None, hint_shown: bool = False,
+) -> dict[str, Any]:
+    selected = set(selected or set())
+    save_session(
+        user_id,
+        mode=mode,
+        pending_exercise_id=exercise["id"],
+        selected=sorted(selected),
+        hint_shown=hint_shown,
+    )
+    pending = {
+        "exercise": exercise,
+        "selected": selected,
+        "mode": mode,
+        "hint_shown": hint_shown,
+    }
+    context.user_data["pending"] = pending
+    return pending
+
+
+def forget_pending(context: ContextTypes.DEFAULT_TYPE, user_id: int) -> None:
+    clear_pending_exercise(user_id)
+    context.user_data.pop("pending", None)
+
+
+def gp_session_state(user_id: int) -> dict[str, int]:
+    """Contadores de la sesión de /genderandplurals, persistidos en BD."""
+    session = load_session(user_id)
+    return {"correct": session["gp_correct"], "wrong": session["gp_wrong"]}
+
+
+def gp_progress_text(user: dict[str, Any], session: dict[str, int]) -> str:
+    answered = session["correct"] + session["wrong"]
+    return (
+        f"📊 Sesión: ✅ {session['correct']} · ❌ {session['wrong']} · "
+        f"🎯 {score_text(session['correct'], answered)}\n"
+        f"{day_summary_text(user['id'])}"
     )
 
 
@@ -245,7 +321,6 @@ async def send_gp_exercise(
 ) -> None:
     """Siguiente ejercicio de género/plural, sin repetir los ya vistos hoy."""
     user = ensure_user(update)
-    gp_session_state(context)
     exercise = select_standalone_exercise(user["id"], lang=user["target_language"])
     if exercise is None:
         await send_gp_finished(update, context, user)
@@ -257,7 +332,7 @@ async def send_gp_exercise(
     stop_row = [InlineKeyboardButton("Terminar ⏹", callback_data="gp:end")]
     rows = list(markup.inline_keyboard) if markup else []
     markup = InlineKeyboardMarkup([*rows, stop_row])
-    context.user_data["pending"] = {"exercise": exercise, "selected": set(), "mode": "gp"}
+    remember_pending(context, user["id"], exercise, mode="gp")
     log_event("exercise_sent", user["id"], {
         "exercise_id": exercise["id"], "type": exercise["tipo"],
         "skill": exercise["skill"], "mode": "gp",
@@ -272,22 +347,21 @@ async def send_gp_finished(
     update: Update, context: ContextTypes.DEFAULT_TYPE, user: dict[str, Any],
 ) -> None:
     """Todos los ejercicios de género/plural ya vistos en el día local."""
-    session = context.user_data.get("gp_session") or {"correct": 0, "wrong": 0}
-    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
+    session = gp_session_state(user["id"])
+    answered = session["correct"] + session["wrong"]
     lines = ["🎉 ¡Wow! Has terminado todos los ejercicios de hoy.", ""]
-    if session["correct"] or session["wrong"]:
+    if answered:
         lines.append(
-            f"Resumen de la sesión: ✅ {session['correct']} bien · ❌ {session['wrong']} mal"
+            f"Resumen de la sesión: ✅ {session['correct']} · ❌ {session['wrong']} · "
+            f"🎯 {score_text(session['correct'], answered)}"
         )
-    lines.append(
-        f"Resumen final de hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal"
-    )
+    lines.append(day_summary_text(user["id"]))
     lines += ["", "Regresa mañana para seguir practicando. ❤️"]
     text = "\n".join(lines)
-    context.user_data.pop("pending", None)
-    context.user_data.pop("gp_session", None)
+    forget_pending(context, user["id"])
+    reset_gp_session(user["id"])
     log_event("gp_finished", user["id"], {
-        "correct": progress["correct"], "wrong": progress["wrong"],
+        "correct": session["correct"], "wrong": session["wrong"],
     })
     if update.callback_query:
         await update.callback_query.edit_message_text(text)
@@ -298,13 +372,15 @@ async def send_gp_finished(
 async def end_gp_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """El usuario tocó «Terminar»: cierra la sesión con su resumen."""
     user = ensure_user(update)
-    session = context.user_data.pop("gp_session", {"correct": 0, "wrong": 0})
-    progress = daily_progress(user["id"], skills=GP_SKILLS, en_practica=False)
-    context.user_data.pop("pending", None)
+    session = gp_session_state(user["id"])
+    answered = session["correct"] + session["wrong"]
+    forget_pending(context, user["id"])
+    reset_gp_session(user["id"])
     text = (
         "👋 Sesión terminada.\n\n"
-        f"Resumen: ✅ {session['correct']} bien · ❌ {session['wrong']} mal\n"
-        f"📅 Hoy: ✅ {progress['correct']} bien · ❌ {progress['wrong']} mal\n\n"
+        f"Resumen: ✅ {session['correct']} · ❌ {session['wrong']} · "
+        f"🎯 {score_text(session['correct'], answered)}\n"
+        f"{day_summary_text(user['id'])}\n\n"
         "Cuando quieras: /genderandplurals"
     )
     log_event("gp_session_ended", user["id"], {
@@ -316,13 +392,17 @@ async def end_gp_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.message.reply_text(text)
 
 
-async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str) -> None:
-    pending = context.user_data.get("pending")
+async def finish_answer(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str, raw: str,
+    pending: dict[str, Any] | None = None, restored: bool = False,
+) -> None:
+    user = ensure_user(update)
+    if pending is None:
+        pending, restored = restore_pending(update, context, user["id"])
     if not pending:
         return
     exercise = pending["exercise"]
     standalone = pending.get("mode") == "gp"
-    user = ensure_user(update)
     gap_before = days_since_last_attempt(user["id"])
     xp_before = user["xp_total"]
 
@@ -351,7 +431,7 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
     log_event("exercise_attempted", user["id"], {
         "exercise_id": exercise["id"], "correct": correct,
     })
-    context.user_data.pop("pending", None)
+    forget_pending(context, user["id"])
 
     level_up = level_for(user_xp(user["id"])) > level_for(xp_before)
     xp_after = user_xp(user["id"])
@@ -367,17 +447,20 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         })
     await maybe_send_voice(update, user["id"], correct, gap_before, level_up)
 
+    # Si el reinicio borró la caché, mostramos de nuevo qué se estaba respondiendo.
+    prefix = (
+        f"📝 Recordá el ejercicio:\n{exercise['prompt']}\n\n"
+        if restored else ""
+    )
+
     # --- comando propio: género/plural (sin tope diario, con sesión) ---
     if standalone:
-        session = gp_session_state(context)
-        if correct:
-            session["correct"] += 1
-        else:
-            session["wrong"] += 1
-        text = gp_feedback_text(exercise, correct)
+        bump_gp_session(user["id"], correct)
+        session = gp_session_state(user["id"])
+        text = prefix + gp_feedback_text(exercise, correct)
         if level_now > level_before:
             text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
-        text += "\n\n" + gp_progress_text(user, context)
+        text += "\n\n" + gp_progress_text(user, session)
         markup = InlineKeyboardMarkup([[
             InlineKeyboardButton("Siguiente ➡️", callback_data="gp:next"),
             InlineKeyboardButton("Terminar ⏹", callback_data="gp:end"),
@@ -399,13 +482,14 @@ async def finish_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, kind
         text = "⚠️ No se pudo corregir con IA ahora. Tu texto se guardó; probá de nuevo."
     else:
         text = build_feedback(exercise, correct, card)
+    text = prefix + text
     if level_now > level_before:
         text = f"⬆️ ¡Subiste a nivel {level_now}!\n\n" + text
     progress = daily_progress(user["id"])
     remaining = max(0, DAILY_LIMIT - progress["total"])
+    text += "\n\n" + day_summary_text(user["id"])
     text += (
-        f"\n\n📊 Hoy: {progress['total']}/{DAILY_LIMIT} · "
-        f"✅ {progress['correct']} · ❌ {progress['wrong']} · faltan {remaining}"
+        f"\n📈 Práctica: {progress['total']}/{DAILY_LIMIT} · faltan {remaining}"
     )
     by_skill = {row["skill"]: row for row in skill_breakdown(user["id"], today=True)}
     own = by_skill.get(exercise["skill"], {"total": 0, "correct": 0, "wrong": 0})
@@ -583,7 +667,7 @@ async def genderandplurals_command(update: Update, context: ContextTypes.DEFAULT
     """Serie de género y plural con palabras nuevas (fuera del pool de /practicar)."""
     if not is_private(update) or not is_allowed(update):
         return
-    context.user_data["gp_session"] = {"correct": 0, "wrong": 0}
+    reset_gp_session(ensure_user(update)["id"])
     await send_gp_exercise(update, context, header=GP_HEADER)
 
 
@@ -596,9 +680,11 @@ async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     cap = " (alcanzado ✅)" if progress["total"] >= DAILY_LIMIT else ""
     await update.message.reply_text(
         f"📊 Progreso de hoy\n"
-        f"Preguntas: {progress['total']}/{DAILY_LIMIT} (faltan {remaining}){cap}\n"
+        f"Práctica: {progress['total']}/{DAILY_LIMIT} (faltan {remaining}){cap}\n"
         f"✅ Bien: {progress['correct']}\n"
         f"❌ Mal: {progress['wrong']}\n"
+        f"🎯 Puntaje práctica: {score_text(progress['correct'], progress['total'])}\n"
+        f"{day_summary_text(user['id'])}\n"
         f"🏆 Dominados: {mastered_count(user['id'])}"
     )
 
@@ -611,12 +697,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await query.answer()
     data = query.data or ""
     kind, *parts = data.split(":")
+    user = ensure_user(update)
 
     if kind == "menu" and parts[0] == "practicar":
         await send_exercise(update, context)
         return
     if kind == "menu" and parts[0] == "genero_plural":
-        context.user_data["gp_session"] = {"correct": 0, "wrong": 0}
+        reset_gp_session(user["id"])
         await send_gp_exercise(update, context, header=GP_HEADER)
         return
     if kind == "menu" and parts[0] == "config":
@@ -673,11 +760,12 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     if kind == "hint":
-        pending = context.user_data.get("pending")
+        pending, _ = restore_pending(update, context, user["id"])
         if not pending or pending["exercise"]["id"] != parts[0]:
             await query.answer("Ese ejercicio ya expiró.", show_alert=True)
             return
         pending["hint_shown"] = True
+        save_session(user["id"], hint_shown=True)
         text, markup = format_exercise(pending["exercise"], show_hint=True)
         if pending.get("mode") == "gp":
             rows = list(markup.inline_keyboard) if markup else []
@@ -687,7 +775,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         await query.edit_message_text(text, reply_markup=markup)
         return
 
-    pending = context.user_data.get("pending")
+    pending, restored = restore_pending(update, context, user["id"])
     if not pending or pending["exercise"]["id"] != parts[0]:
         await query.answer("Ese ejercicio ya expiró, usa /practicar.", show_alert=True)
         return
@@ -700,16 +788,17 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                 selected.remove(index)
             else:
                 selected.add(index)
+            save_session(user["id"], selected=sorted(selected))
             options = pending["exercise"]["payload"]["opciones"]
             chosen = ", ".join(options[i] for i in sorted(selected)) or "(ninguna)"
             text = pending["exercise"]["prompt"] + f"\n\nSeleccionadas: {chosen}"
             await query.edit_message_text(text, reply_markup=query.message.reply_markup)
             return
-        await finish_answer(update, context, "option", str(index))
+        await finish_answer(update, context, "option", str(index), pending, restored)
         return
 
     if kind == "done":
-        await finish_answer(update, context, "done", "")
+        await finish_answer(update, context, "done", "", pending, restored)
         return
 
 
@@ -717,14 +806,16 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not is_private(update) or not is_allowed(update):
         return
 
+    user = ensure_user(update)
     # Un ejercicio de texto libre en curso tiene prioridad sobre una tarea de escritura
     # pendiente: si no, la respuesta se guardaría como redacción y no se evaluaría.
-    pending = context.user_data.get("pending")
+    pending, restored = restore_pending(update, context, user["id"])
     if pending and pending["exercise"]["tipo"] in ("fill_blank", "free_text", "ai_free_text"):
-        await finish_answer(update, context, "text", update.message.text or "")
+        await finish_answer(
+            update, context, "text", update.message.text or "", pending, restored,
+        )
         return
 
-    user = ensure_user(update)
     task = user.get("pending_writing")
     if task:
         text = update.message.text or ""
@@ -852,7 +943,10 @@ def serve_health() -> None:
 
 def main() -> None:
     threading.Thread(target=serve_health, daemon=True).start()
-    build_app().run_polling(drop_pending_updates=True)
+    # No descartar updates pendientes: si Render se durmió y el usuario respondió
+    # mientras tanto, Telegram los entrega al despertar y la sesión en BD permite
+    # evaluarlos en vez de perder la respuesta.
+    build_app().run_polling(drop_pending_updates=False)
 
 
 if __name__ == "__main__":

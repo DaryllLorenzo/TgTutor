@@ -35,6 +35,12 @@ WRITING_COLUMNS = (
 VOICE_COLUMNS = (
     "id, categoria, titulo, ru, es, audio_path, peso, activo, created_at, updated_at"
 )
+SESSION_FIELDS = {
+    "mode", "pending_exercise_id", "selected", "hint_shown", "gp_correct", "gp_wrong",
+}
+SESSION_COLUMNS = (
+    "mode, pending_exercise_id, selected, hint_shown, gp_correct, gp_wrong, updated_at"
+)
 
 
 def level_for(xp: int) -> int:
@@ -97,6 +103,79 @@ def update_user_settings(telegram_id: int, **fields: Any) -> dict[str, Any]:
     return user
 
 
+def load_session(user_id: int) -> dict[str, Any]:
+    """Estado persistido de la sesión de práctica (sobrevive a reinicios).
+
+    Guarda el ejercicio en curso, la selección parcial de `multiple_select`, si se
+    mostró la pista y los contadores de la serie de género/plural.
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            f"SELECT {SESSION_COLUMNS} FROM practice_sessions WHERE user_id = %s",
+            (user_id,),
+        )
+        session = cur.fetchone()
+        if session is None:
+            cur.execute(
+                "INSERT INTO practice_sessions (user_id) VALUES (%s) "
+                "ON CONFLICT (user_id) DO NOTHING",
+                (user_id,),
+            )
+            cur.execute(
+                f"SELECT {SESSION_COLUMNS} FROM practice_sessions WHERE user_id = %s",
+                (user_id,),
+            )
+            session = cur.fetchone()
+    return session
+
+
+def save_session(user_id: int, **fields: Any) -> None:
+    """Actualiza sólo campos conocidos de la sesión (crea la fila si no existe)."""
+    updates = {k: v for k, v in fields.items() if k in SESSION_FIELDS}
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO practice_sessions (user_id) VALUES (%s) "
+            "ON CONFLICT (user_id) DO NOTHING",
+            (user_id,),
+        )
+        if not updates:
+            return
+        assignments = sql.SQL(", ").join(
+            sql.SQL("{} = {}").format(sql.Identifier(k), sql.Placeholder())
+            for k in updates
+        )
+        query = sql.SQL(
+            "UPDATE practice_sessions SET {}, updated_at = now() WHERE user_id = {}"
+        ).format(assignments, sql.Placeholder())
+        cur.execute(query, [*updates.values(), user_id])
+
+
+def clear_pending_exercise(user_id: int) -> None:
+    """Cierra el ejercicio en curso sin tocar los contadores de la sesión gp."""
+    save_session(
+        user_id, pending_exercise_id=None, selected=[], hint_shown=False,
+    )
+
+
+def bump_gp_session(user_id: int, correct: bool) -> None:
+    """Suma un acierto o un error a la sesión de género/plural (atómico)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO practice_sessions (user_id) VALUES (%s) "
+            "ON CONFLICT (user_id) DO NOTHING",
+            (user_id,),
+        )
+        cur.execute(
+            "UPDATE practice_sessions SET gp_correct = gp_correct + %s, "
+            "gp_wrong = gp_wrong + %s, updated_at = now() WHERE user_id = %s",
+            (1 if correct else 0, 0 if correct else 1, user_id),
+        )
+
+
+def reset_gp_session(user_id: int) -> None:
+    save_session(user_id, gp_correct=0, gp_wrong=0)
+
+
 def due_exercise_ids(user_id: int, limit: int = 20, en_practica: bool = True) -> list[str]:
     """IDs con repaso vencido. `en_practica` separa el pool de /practicar del propio."""
     with get_connection() as conn, conn.cursor() as cur:
@@ -111,38 +190,52 @@ def due_exercise_ids(user_id: int, limit: int = 20, en_practica: bool = True) ->
         return [row[0] for row in cur.fetchall()]
 
 
+_LOCAL_TZ_SQL = "COALESCE((SELECT timezone FROM users WHERE id = %s), 'UTC')"
+
+
 def _local_today_sql() -> str:
-    return (
-        "(now() AT TIME ZONE COALESCE((SELECT timezone FROM users WHERE id = %s), 'UTC'))::date"
-    )
+    """Fecha local del usuario (consume un `%s` para el timezone)."""
+    return f"(now() AT TIME ZONE {_LOCAL_TZ_SQL})::date"
+
+
+def _local_date_sql(column: str) -> str:
+    """Fecha local de un timestamptz (consume un `%s` para el timezone).
+
+    Nunca usar `columna::date`: eso usa la zona de la sesión (UTC) y hacía que
+    los intentos de la tarde/noche se contaran al día siguiente.
+    """
+    return f"({column} AT TIME ZONE {_LOCAL_TZ_SQL})::date"
 
 
 def attempted_today_ids(user_id: int) -> set[str]:
     """Ejercicios ya respondidos en la fecha local del usuario."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            f"SELECT DISTINCT exercise_id FROM exercise_attempts WHERE user_id = %s "
-            f"AND answered_at::date = {_local_today_sql()}",
-            (user_id, user_id),
+            "SELECT DISTINCT exercise_id FROM exercise_attempts WHERE user_id = %s "
+            f"AND {_local_date_sql('answered_at')} = {_local_today_sql()}",
+            (user_id, user_id, user_id),
         )
         return {row[0] for row in cur.fetchall()}
 
 
 def daily_progress(
     user_id: int, skills: list[str] | tuple[str, ...] | None = None,
-    en_practica: bool = True,
+    en_practica: bool | None = True,
 ) -> dict[str, int]:
     """UC-006/UX: total, correctas e incorrectas del día local.
 
     Por defecto cuenta sólo el pool de /practicar (`en_practica = TRUE`), así los
-    comandos propios no consumen el tope diario. Con `skills` se acota a esas skills.
+    comandos propios no consumen el tope diario. Con `en_practica = None` cuenta
+    todo el día (practicar + género/plural); con `skills` se acota a esas skills.
     """
     where = [
         "a.user_id = %s",
-        f"a.answered_at::date = {_local_today_sql()}",
-        "e.en_practica = %s",
+        f"{_local_date_sql('a.answered_at')} = {_local_today_sql()}",
     ]
-    params: list[Any] = [user_id, user_id, en_practica]
+    params: list[Any] = [user_id, user_id, user_id]
+    if en_practica is not None:
+        where.append("e.en_practica = %s")
+        params.append(en_practica)
     if skills:
         where.append("e.skill = ANY(%s)")
         params.append(list(skills))
@@ -195,10 +288,9 @@ def studied_today(user_id: int) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT 1 FROM exercise_attempts WHERE user_id = %s "
-            "AND answered_at::date = "
-            "(now() AT TIME ZONE COALESCE((SELECT timezone FROM users WHERE id = %s), 'UTC'))::date "
+            f"AND {_local_date_sql('answered_at')} = {_local_today_sql()} "
             "LIMIT 1",
-            (user_id, user_id),
+            (user_id, user_id, user_id),
         )
         return cur.fetchone() is not None
 
@@ -215,6 +307,17 @@ def reminded_today(user_id: int) -> bool:
             (user_id,),
         )
         return cur.fetchone() is not None
+
+
+def fetch_exercise(exercise_id: str) -> dict[str, Any] | None:
+    """Un ejercicio por id (para retomar la sesión después de un reinicio)."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT id, tipo, skill, lang, nivel, prompt, payload, activo "
+            "FROM exercises WHERE id = %s",
+            (exercise_id,),
+        )
+        return cur.fetchone()
 
 
 def fetch_exercises(
@@ -261,9 +364,10 @@ def insert_attempt(
         )
         cur.execute(
             "UPDATE users SET days_practiced = ("
-            "SELECT count(DISTINCT answered_at::date) FROM exercise_attempts WHERE user_id = %s"
+            f"SELECT count(DISTINCT {_local_date_sql('answered_at')}) "
+            "FROM exercise_attempts WHERE user_id = %s"
             ") WHERE id = %s",
-            (user_id, user_id),
+            (user_id, user_id, user_id),
         )
 
 
@@ -272,15 +376,16 @@ def update_streak_if_first(user_id: int) -> None:
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "SELECT count(*) AS n FROM exercise_attempts WHERE user_id = %s "
-            f"AND answered_at::date = {_local_today_sql()}",
-            (user_id, user_id),
+            f"AND {_local_date_sql('answered_at')} = {_local_today_sql()}",
+            (user_id, user_id, user_id),
         )
         if cur.fetchone()["n"] > 0:
             return
         cur.execute(
             "SELECT 1 FROM exercise_attempts WHERE user_id = %s "
-            f"AND answered_at::date = {_local_today_sql()} - interval '1 day' LIMIT 1",
-            (user_id, user_id),
+            f"AND {_local_date_sql('answered_at')} = {_local_today_sql()} - interval '1 day' "
+            "LIMIT 1",
+            (user_id, user_id, user_id),
         )
         yesterday = cur.fetchone() is not None
         cur.execute(
@@ -312,10 +417,9 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
         cur.execute(
             "SELECT 1 FROM events WHERE event_type = 'card_reviewed' AND user_id = %s "
             "AND payload->>'card_id' = %s "
-            "AND created_at::date = "
-            "(now() AT TIME ZONE COALESCE((SELECT timezone FROM users WHERE id = %s), 'UTC'))::date "
+            f"AND {_local_date_sql('created_at')} = {_local_today_sql()} "
             "LIMIT 1",
-            (user_id, str(card["id"]), user_id),
+            (user_id, str(card["id"]), user_id, user_id),
         )
         if cur.fetchone():
             return {
@@ -386,11 +490,11 @@ def review_card(user_id: int, exercise_id: str, correct: bool) -> dict[str, Any]
 def skill_breakdown(user_id: int, today: bool = False) -> list[dict[str, Any]]:
     """Clasificación por skill: cuántas y cuántas bien/mal (hoy o histórico)."""
     where = "user_id = %s" + (
-        f" AND answered_at::date = {_local_today_sql()}" if today else ""
+        f" AND {_local_date_sql('answered_at')} = {_local_today_sql()}" if today else ""
     )
     params: list[Any] = [user_id]
     if today:
-        params.append(user_id)
+        params.extend([user_id, user_id])
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "SELECT skill, count(*) AS total, "
