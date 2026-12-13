@@ -8,13 +8,13 @@
 | Topic | recordatorios |
 | Status | Implemented |
 | Owner | Tú (proyecto personal) |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-12 |
 | Related invariants | N/A |
 
 ## 1. Goal and Trigger
 
 **Goal:** El usuario recibe a su hora configurada (default 07:00) un mensaje en Telegram con el plan del día y un ejercicio de calentamiento, sin haber tenido que abrir la app.
-**Trigger:** Ejecución programada de **GitHub Actions** (cada 15 min, 03:00–06:45 America/Bogota) que corre `scripts/remind.py` → `send_daily_reminders()` en el runner (Neon + Telegram directos). El endpoint `/cron/reminder` queda para disparos manuales.
+**Trigger:** Ejecución programada de **GitHub Actions** (cada 15 min, 04:00–07:45 America/Bogota = 09–12 UTC) que corre `scripts/remind.py` → `send_daily_reminders()` en el runner (Neon + Telegram directos). El código valida la ventana local por usuario ([reminder_time, +4 h)) antes de enviar: el schedule de GitHub es best-effort y puede llegar dropeado/retrasado horas (2026-12-12: run a las 23:54 UTC → recordatorio 18:54 Bogotá sin este gate). El endpoint `/cron/reminder` y el `workflow_dispatch` quedan para disparos manuales con force.
 **Actors:** GitHub Action (cron), Sistema (reminder en el runner; bot Python en Render para el disparo manual), Usuario (receptor), Neon (persistencia).
 
 ## 2. Preconditions
@@ -65,7 +65,7 @@
 
 ## 6. Business Rules
 
-- **BR-01:** La hora del recordatorio es configurable por usuario (`users.reminder_time`, default `07:00`) en su `timezone`. (paso 1)
+- **BR-01:** La hora del recordatorio es configurable por usuario (`users.reminder_time`, default `07:00`) en su `timezone`. Es el inicio de la ventana de envío `[reminder_time, reminder_time+4h)` validada en el código (ej.: `04:00` → ventana 04:00–08:00); fuera de ventana no se envía nada salvo disparo manual con force. (paso 1)
 - **BR-02:** No se envía plan si el usuario ya completó al menos un ejercicio hoy en su fecha local. (paso 2 / 4a)
 - **BR-03:** `/cron/reminder` exige `CRON_SECRET` en `Authorization: Bearer`. (paso 2 / 4b)
 - **BR-04:** El disparo programado corre en el runner de GitHub Actions (`scripts/remind.py`); no depende de despertar Render. El endpoint manual acepta `GET` y `POST`. (paso 1 / 4c)
@@ -74,7 +74,7 @@
 ## 7. Observable Evidence and Tests
 
 - **Events:** `reminder_sent {user_id, plan_id, sent_at, timezone}`, `reminder_skipped {user_id, reason}`, `cron_rejected {ip, reason}`, `cron_failed {attempt, error}`.
-- **CLI / API:** workflow programado `reminder-cron.yml` → imprime `{"sent": N, "skipped": N, "failed": N, "writing": N}` (exit 1 si `failed > 0`); endpoint manual `GET /cron/reminder` (o `POST`) → `200 {"ok":true,...}`; `401` si secreto inválido; `5xx` si Neon caído.
+- **CLI / API:** workflow programado `reminder-cron.yml` → imprime `{"sent": N, "skipped": N, "failed": N, "writing": N, "outside_window": N}` (exit 1 si `failed > 0`; `outside_window` cuenta usuarios salteados por llegar el run fuera de su ventana local); endpoint manual `GET /cron/reminder` (o `POST`) → `200 {"ok":true,...}` con force; `401` si secreto inválido; `5xx` si Neon caído.
 - **Files:** `.github/workflows/reminder-cron.yml` y `scripts/remind.py` versionados; log del run accesible en GitHub Actions.
 - **Tests:** `test_reminder_sent_when_not_studied`, `test_reminder_skipped_when_studied`, `test_cron_rejects_bad_secret`, `test_cron_get_and_post`.
 

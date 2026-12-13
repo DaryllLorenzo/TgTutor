@@ -8,9 +8,12 @@ name: reminder-cron
 # El endpoint /cron/reminder queda para disparos manuales.
 on:
   schedule:
-    # Cada 15 min, 03:00-06:45 America/Bogota (= 08:00-11:45 UTC; Bogotá
-    # no observa horario de verano).
-    - cron: '0,15,30,45 8-11 * * *'
+    # Cada 15 min, 04:00-07:45 America/Bogota (= 09:00-12:45 UTC; Bogotá
+    # no observa horario de verano). La ventana útil es 04:00-08:00 local
+    # y la valida el código por usuario ([reminder_time, +4 h) en
+    # reminder.py): un run retrasado/dropeado por GitHub fuera de ventana
+    # no envía nada. workflow_dispatch fuerza el envío (pruebas).
+    - cron: '0,15,30,45 9-12 * * *'
   workflow_dispatch:
 
 jobs:

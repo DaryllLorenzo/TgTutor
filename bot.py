@@ -911,7 +911,10 @@ class HealthHandler(BaseHTTPRequestHandler):
         if not expected or header != f"Bearer {expected}":
             self._json(401, {"ok": False, "error": "unauthorized"})
             return
-        self._json(200, {"ok": True, **send_daily_reminders()})
+        # Endpoint manual (workflow reminder.yml / curl con CRON_SECRET):
+        # fuerza el envío. El programado corre en el runner de GitHub
+        # Actions (scripts/remind.py) y sí respeta la ventana local.
+        self._json(200, {"ok": True, **send_daily_reminders(force=True)})
 
     def do_GET(self) -> None:
         if self.path == "/health":

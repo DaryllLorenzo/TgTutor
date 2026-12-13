@@ -7,12 +7,12 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 - Python 3.14 + `python-telegram-bot` (modo polling)
 - Neon Postgres: `DATABASE_URL`
 - Render Web Service (free) en `https://tgtutor-1.onrender.com`
-- GitHub Actions (`reminder-cron.yml`): disparo del recordatorio (cada 15 min, 03:00–06:45 local); el envío corre en el runner
+- GitHub Actions (`reminder-cron.yml`): disparo del recordatorio (cada 15 min, 04:00–07:45 `America/Bogota`); el envío corre en el runner y respeta la ventana local del usuario
 - `uv` para dependencias y entorno
 
 ## Fase 1: qué se cubre
 
-1. **Recordatorio diario** — en la ventana 03:00–07:00 local (configurable por usuario) llega un mensaje con el plan del día y un ejercicio de calentamiento. Se envía una sola vez al día; si ya estudiaste, no se envía el plan.
+1. **Recordatorio diario** — en la ventana local del usuario `[reminder_time, reminder_time+4h)` (default de uso: 04:00–08:00; se cambia con `/config hora`) llega un mensaje con el plan del día y un ejercicio de calentamiento. La ventana la valida el código en la zona horaria del usuario, así un run retrasado de GitHub Actions fuera de ventana no envía nada. Se envía una sola vez al día; si ya estudiaste, no se envía el plan.
 2. **Plan de 5 bloques** — conjugación, casos, verbos, vocabulario y oraciones. Cinco bloques de 5 minutos.
 3. **Repetición espaciada + maestría** — cada respuesta actualiza una tarjeta: correcto alarga el intervalo, incorrecto lo reinicia a 1 día. "Lo que toca hoy" se ordena por fecha de repaso; cuando una tarjeta se domina (4+ aciertos, precisión ≥85%, intervalo ≥21 días) deja de salir a diario y vuelve sólo como repaso de mantenimiento. El detalle está en `docs/specs/UC-002-repeticion-espaciada.md`.
 4. **Usuarios y ajustes** — `/start` registra al usuario; `/config` ajusta zona horaria, hora del recordatorio e idioma de la interfaz.
@@ -79,7 +79,7 @@ La **maestría** se ajusta con `MASTERY_MIN_SCORE` (4), `MASTERY_MIN_CORRECT` (4
 
 ### Recordatorio: GitHub Actions
 
-El disparo del recordatorio vive en **GitHub Actions**: el workflow `reminder-cron.yml` corre cada 15 min (03:00–06:45 `America/Bogota`) y ejecuta `scripts/remind.py`, que llama a `send_daily_reminders()` en el runner (Neon + Telegram directos, sin pasar por Render). Requiere los secrets `DATABASE_URL` y `TELEGRAM_BOT_TOKEN`.
+El disparo del recordatorio vive en **GitHub Actions**: el workflow `reminder-cron.yml` corre cada 15 min (04:00–07:45 `America/Bogota` = 09–12 UTC) y ejecuta `scripts/remind.py`, que llama a `send_daily_reminders()` en el runner (Neon + Telegram directos, sin pasar por Render). Requiere los secrets `DATABASE_URL` y `TELEGRAM_BOT_TOKEN`. El schedule de GitHub es best-effort (puede dropear/retrasar runs — pasó el 2026-12-12, con un run a las 18:54 Bogotá), por eso la ventana `[reminder_time, reminder_time+4h)` se valida en el código por usuario y fuera de ventana el run no envía nada (`outside_window` en el resultado). Un `workflow_dispatch` manual fuerza el envío para pruebas.
 
 No se usa cron-job.org (job `9020452` deshabilitado): no puede despertar una instancia free de Render dormida. Durante el cold start, Render responde un 502 HTML que cron-job.org aborta («output too large», issue [pschlan/cron-job.org#438](https://github.com/pschlan/cron-job.org/issues/438)) y el request nunca llega a la app, sea GET o POST.
 
