@@ -4,9 +4,9 @@ La IA se usa SOLO para texto libre (no genera ejercicios del pool):
   1. Sugerir una tarea de escritura (tema + palabras obligatorias + mínimo).
   2. Corregir semánticamente lo que escribe el estudiante.
 
-Modelo por defecto: `baidu/ernie-5.5-flash-preview:free` (free, poco congestionado
-comparado con los pools saturados de Gemma/DeepSeek). Se puede cambiar con la
-variable de entorno `OPENROUTER_MODEL` sin tocar código.
+Modelo por defecto: `nvidia/nemotron-3.5-lightning:free` (free, con el razonamiento
+desactivado en la petición para que no se gaste el presupuesto de tokens pensando).
+Se puede cambiar con la variable de entorno `OPENROUTER_MODEL` sin tocar código.
 
 Todo es tolerante a fallos: si la IA no responde, se devuelve None y el flujo
 tradicional sigue funcionando.
@@ -15,6 +15,7 @@ tradicional sigue funcionando.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -26,10 +27,19 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "baidu/ernie-5.5-flash-preview:free"
-# Si el modelo primario está saturado (429), se prueban estos (free, poco cargados).
-FALLBACK_MODELS = ("particle-ai/particle-1:free", "liquid/lfm-3-1.7b:free")
+DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
+# Si el modelo primario falla o está saturado (429), se prueban estos free.
+# Los modelos actuales de OpenRouter razonan por defecto; el razonamiento se
+# desactiva en la petición (ver chat) para que devuelvan contenido y no gasten
+# todo el max_tokens pensando.
+FALLBACK_MODELS = (
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "openrouter/free",
+)
 
 SKILLS = ("conjugacion", "casos", "verbos", "vocabulario", "oraciones")
 
@@ -48,20 +58,26 @@ def chat(
     messages: list[dict[str, str]],
     max_tokens: int = 3000,
     temperature: float = 0.6,
-    retries: int = 3,
+    retries: int = 2,
     model: str | None = None,
 ) -> str | None:
     """Llama a OpenRouter y devuelve el contenido (str) o None si falla."""
     key = _api_key()
     if not key:
+        logger.warning("OPEN_ROUTER_API_KEY no configurada")
         return None
 
-    payload = json.dumps({
-        "model": model or get_model(),
+    model_name = model or get_model()
+    body: dict[str, Any] = {
+        "model": model_name,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
-    }).encode()
+        # Muchos modelos free razonan por defecto y agotan max_tokens sin
+        # devolver content; para estas tareas no hace falta razonamiento.
+        "reasoning": {"enabled": False},
+    }
+    payload = json.dumps(body).encode()
 
     for attempt in range(retries):
         req = urllib.request.Request(
@@ -77,23 +93,32 @@ def chat(
             with urllib.request.urlopen(req, timeout=90) as resp:
                 data = json.loads(resp.read())
             choices = data.get("choices") or []
-            if choices:
-                content = (choices[0].get("message") or {}).get("content") or ""
-                if content.strip():
-                    return content
+            first = choices[0] if choices else None
+            message = (first or {}).get("message") or {}
+            content = message.get("content") or ""
+            if content.strip():
+                return content
+            logger.warning(
+                "OpenRouter %s sin contenido (finish_reason=%s)",
+                model_name,
+                (first or {}).get("finish_reason"),
+            )
         except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            logger.warning("OpenRouter %s HTTP %s: %s", model_name, exc.code, detail)
             # 429/5xx son transitorios (pool compartido); el resto no reintenta.
             if exc.code not in (429, 500, 502, 503, 504):
                 return None
-        except Exception:  # noqa: BLE001 - cualquier fallo de red: reintentar
-            pass
-        time.sleep(4 * (attempt + 1))
+        except Exception as exc:  # noqa: BLE001 - cualquier fallo de red: reintentar
+            logger.warning("OpenRouter %s error de red: %r", model_name, exc)
+        time.sleep(3 * (attempt + 1))
     return None
 
 
 def _chat_any(messages: list[dict[str, str]], **kwargs: Any) -> str | None:
     """Prueba el modelo primario y, si falla, la cadena de fallback."""
-    for model in (get_model(), *FALLBACK_MODELS):
+    models = dict.fromkeys((get_model(), *FALLBACK_MODELS))
+    for model in models:
         content = chat(messages, model=model, **kwargs)
         if content:
             return content
@@ -195,8 +220,9 @@ def suggest_sentence_task(lang: str = "ru", nivel: int = 1) -> dict[str, Any] | 
     )
     user = (
         f"Propón UN ejercicio de construcción de oraciones en ruso nivel A{nivel}. "
-        "Elige 4 palabras frecuentes (sustantivos, verbos y adjetivos) que se puedan "
-        "combinar en una sola oración natural. Incluye la traducción de cada palabra. "
+        "Elige EXACTAMENTE 4 palabras frecuentes (sustantivos, verbos y adjetivos) que se puedan "
+        "combinar en una sola oración natural. Incluye la traducción al español de cada palabra "
+        "(solo la traducción, sin repetir la palabra rusa). "
         'Devuelve exactamente: {"palabras":["...","...","...","..."],'
         '"significados":["...","...","...","..."],'
         '"consigna":"...","pista":"..."}'

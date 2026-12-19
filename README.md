@@ -30,7 +30,7 @@ Guías de consulta en texto plano: género, plural, prefijos, sufijos, casos gra
 - Con `/textoia` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD.
 - Con `/oracionia` la IA te da 4 palabras rusas y vos armás una oración con todas; la IA corrige, te dice si faltó alguna palabra y te da sugerencias de mejora.
 
-El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
+El modelo es configurable (`OPENROUTER_MODEL`, default `nvidia/nemotron-3.5-lightning:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
 
 Queda afuera: planes adaptativos por comportamiento, traducción automática, recordatorios inteligentes, audio/pronunciación, insignias, ranking, multiidioma real ni login web.
 
@@ -144,7 +144,7 @@ MASTERY_MIN_EASE=2.5
 MASTERY_INTERVAL_DAYS=90
 MASTERY_MAX_INTERVAL=365
 OPEN_ROUTER_API_KEY=sk-or-...
-OPENROUTER_MODEL=baidu/ernie-5.5-flash-preview:free
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
 ```
 
 ```bash
@@ -160,6 +160,6 @@ Implementados los UC 001 a 009: alta y ajustes (UC-003), ejercicios y evaluació
 
 Hay 306 ejercicios activos: 120 del pool de práctica (24 sets × 5) cubriendo las 5 skills originales —incluidos 4 sets nuevos de vida diaria: comida, ciudad, frases de conversación y rutina—, 120 de género/plural (60 palabras × 2), 30 de prefijos (5 sets × 6) y 36 de sufijos (6 sets × 6); los tres últimos grupos tienen `en_practica = false` para `/genderandplurals` y `/prefijosysufijos`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
-**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Con `/oracionia` la IA da 4 palabras y corrige la oración que el estudiante arma con ellas (correcto, score, versión corregida y sugerencias). Los textos largos quedan guardados en `writing_submissions` (columnas `ai_*`, `source='ai'`); las oraciones se guardan sólo como eventos (`ai_sentence_task_sent`, `ai_sentence_graded`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
+**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Con `/oracionia` la IA da 4 palabras y corrige la oración que el estudiante arma con ellas (correcto, score, versión corregida y sugerencias). Los textos largos quedan guardados en `writing_submissions` (columnas `ai_*`, `source='ai'`); las oraciones se guardan sólo como eventos (`ai_sentence_task_sent`, `ai_sentence_graded`). Modelo configurable `OPENROUTER_MODEL` (default `nvidia/nemotron-3.5-lightning:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.
