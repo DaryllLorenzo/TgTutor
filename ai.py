@@ -182,3 +182,86 @@ def grade_free_text(prompt: str, answer: str, lang: str = "ru") -> dict[str, Any
         "feedback": str(data.get("feedback") or ""),
         "corrected": str(data.get("corrected") or ""),
     }
+
+
+def suggest_sentence_task(lang: str = "ru", nivel: int = 1) -> dict[str, Any] | None:
+    """Pide a la IA palabras para que el estudiante componga una oración.
+
+    Devuelve {palabras, significados, consigna, pista} o None.
+    """
+    system = (
+        "Eres un tutor de ruso. Devuelves SOLO un JSON válido, sin markdown ni texto extra. "
+        "Las palabras obligatorias y la consigna van en ruso; las traducciones y la pista, en español."
+    )
+    user = (
+        f"Propón UN ejercicio de construcción de oraciones en ruso nivel A{nivel}. "
+        "Elige 4 palabras frecuentes (sustantivos, verbos y adjetivos) que se puedan "
+        "combinar en una sola oración natural. Incluye la traducción de cada palabra. "
+        'Devuelve exactamente: {"palabras":["...","...","...","..."],'
+        '"significados":["...","...","...","..."],'
+        '"consigna":"...","pista":"..."}'
+    )
+    content = _chat_any(
+        [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        max_tokens=1200,
+    )
+    data = extract_json(content or "")
+    if not data:
+        return None
+    palabras = data.get("palabras")
+    significados = data.get("significados")
+    if not isinstance(palabras, list) or not palabras:
+        return None
+    palabras = [str(p).strip() for p in palabras if str(p).strip()][:5]
+    if not palabras:
+        return None
+    if not isinstance(significados, list):
+        significados = []
+    significados = [str(s).strip() for s in significados][:len(palabras)]
+    significados += [""] * (len(palabras) - len(significados))
+    consigna = data.get("consigna")
+    if not isinstance(consigna, str) or not consigna.strip():
+        consigna = "Formá una oración en ruso que use todas las palabras."
+    return {
+        "palabras": palabras,
+        "significados": significados,
+        "consigna": consigna.strip(),
+        "pista": str(data.get("pista") or "").strip(),
+    }
+
+
+def grade_sentence(words: list[str], answer: str, lang: str = "ru") -> dict[str, Any] | None:
+    """Corrige una oración compuesta y propone mejoras. Devuelve dict o None."""
+    system = (
+        "Eres un tutor de ruso. Corriges una oración escrita por un estudiante. "
+        "Devuelves SOLO JSON válido: "
+        '{"correct":true,"score":90,"usa_todas":true,'
+        '"feedback":"explicación breve en español",'
+        '"corrected":"oración corregida en ruso",'
+        '"sugerencias":["mejora 1 en ruso con su explicación","mejora 2"]}. '
+        "correct es true sólo si la oración es gramatical, tiene sentido y usa todas "
+        "las palabras obligatorias. feedback y las explicaciones van en español."
+    )
+    user = (
+        f"Palabras obligatorias: {', '.join(words)}\n"
+        f"Oración del estudiante: {answer}"
+    )
+    content = _chat_any(
+        [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        max_tokens=1500,
+    )
+    data = extract_json(content or "")
+    if not data or "correct" not in data:
+        return None
+    sugerencias = data.get("sugerencias")
+    if not isinstance(sugerencias, list):
+        sugerencias = []
+    sugerencias = [str(s).strip() for s in sugerencias if str(s).strip()][:4]
+    return {
+        "correct": bool(data.get("correct")),
+        "score": data.get("score"),
+        "usa_todas": bool(data.get("usa_todas", True)),
+        "feedback": str(data.get("feedback") or ""),
+        "corrected": str(data.get("corrected") or ""),
+        "sugerencias": sugerencias,
+    }

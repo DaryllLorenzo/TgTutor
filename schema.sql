@@ -32,16 +32,19 @@ CREATE TABLE IF NOT EXISTS users (
     longest_streak   integer NOT NULL DEFAULT 0,
     days_practiced   integer NOT NULL DEFAULT 0,
     -- Tarea de escritura asignada y aún no entregada (weekly o libre).
-    pending_writing  jsonb
+    pending_writing  jsonb,
+    -- Consigna de /oracionia (palabras + ayuda) pendiente de respuesta.
+    pending_sentence jsonb
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_writing jsonb;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_sentence jsonb;
 
 -- Un archivo .md = un set. Metadatos del frontmatter.
 CREATE TABLE IF NOT EXISTS exercise_sets (
     set_id     text PRIMARY KEY,
     titulo     text NOT NULL,
-    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos')),
     lang       text NOT NULL,
     nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
     tags       text[] NOT NULL DEFAULT '{}',
@@ -58,14 +61,14 @@ ALTER TABLE exercise_sets ADD COLUMN IF NOT EXISTS en_practica boolean NOT NULL 
 ALTER TABLE exercise_sets DROP CONSTRAINT IF EXISTS exercise_sets_skill_check;
 ALTER TABLE exercise_sets
     ADD CONSTRAINT exercise_sets_skill_check
-    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos'));
 
 -- Un heading ## <id> = un ejercicio. Lo específico del tipo va en payload (JSONB).
 CREATE TABLE IF NOT EXISTS exercises (
     id         text PRIMARY KEY,
     set_id     text NOT NULL REFERENCES exercise_sets (set_id) ON UPDATE CASCADE,
     tipo       text NOT NULL CHECK (tipo IN ('fill_blank', 'multiple_choice', 'multiple_select', 'free_text')),
-    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
+    skill      text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos')),
     lang       text NOT NULL,
     nivel      smallint NOT NULL CHECK (nivel BETWEEN 1 AND 5),
     orden      integer NOT NULL,
@@ -83,7 +86,7 @@ ALTER TABLE exercises ADD COLUMN IF NOT EXISTS en_practica boolean NOT NULL DEFA
 ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_skill_check;
 ALTER TABLE exercises
     ADD CONSTRAINT exercises_skill_check
-    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos'));
 
 -- Migración: la IA (Fase 2) agrega el tipo ai_free_text (texto libre corregido por IA).
 ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_tipo_check;
@@ -96,7 +99,7 @@ ALTER TABLE exercises
 -- los contadores de la serie de género/plural.
 CREATE TABLE IF NOT EXISTS practice_sessions (
     user_id             bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    mode                text NOT NULL DEFAULT 'practice' CHECK (mode IN ('practice', 'gp')),
+    mode                text NOT NULL DEFAULT 'practice' CHECK (mode IN ('practice', 'gp', 'sufijos', 'prefijosysufijos')),
     pending_exercise_id text REFERENCES exercises (id) ON UPDATE CASCADE ON DELETE SET NULL,
     selected            integer[] NOT NULL DEFAULT '{}',
     hint_shown          boolean NOT NULL DEFAULT FALSE,
@@ -104,6 +107,11 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
     gp_wrong            integer NOT NULL DEFAULT 0,
     updated_at          timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE practice_sessions DROP CONSTRAINT IF EXISTS practice_sessions_mode_check;
+ALTER TABLE practice_sessions
+    ADD CONSTRAINT practice_sessions_mode_check
+    CHECK (mode IN ('practice', 'gp', 'sufijos', 'prefijosysufijos'));
 
 -- Repetición espaciada (UC-002). PK compuesta por usuario + ejercicio.
 CREATE TABLE IF NOT EXISTS cards (
@@ -204,7 +212,7 @@ ALTER TABLE writing_submissions
 -- Progreso por skill (UC-006).
 CREATE TABLE IF NOT EXISTS skill_progress (
     user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    skill   text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural')),
+    skill   text NOT NULL CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos')),
     xp      integer NOT NULL DEFAULT 0,
     level   integer NOT NULL DEFAULT 1,
     PRIMARY KEY (user_id, skill)
@@ -213,7 +221,7 @@ CREATE TABLE IF NOT EXISTS skill_progress (
 ALTER TABLE skill_progress DROP CONSTRAINT IF EXISTS skill_progress_skill_check;
 ALTER TABLE skill_progress
     ADD CONSTRAINT skill_progress_skill_check
-    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural'));
+    CHECK (skill IN ('conjugacion', 'casos', 'verbos', 'vocabulario', 'oraciones', 'genero', 'plural', 'prefijos', 'sufijos'));
 
 -- Voces de Любава: textos y referencia al mp3 (el audio vive en el repo).
 CREATE TABLE IF NOT EXISTS voice_lines (

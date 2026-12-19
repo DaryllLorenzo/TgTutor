@@ -26,7 +26,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ROOT = REPO_ROOT / "docs" / "ejercicios"
 DEFAULT_OUT = REPO_ROOT / "build" / "exercises.sql"
 
-SKILLS = {"conjugacion", "casos", "verbos", "vocabulario", "oraciones", "genero", "plural"}
+SKILLS = {
+    "conjugacion", "casos", "verbos", "vocabulario", "oraciones", "genero", "plural",
+    "prefijos", "sufijos",
+}
 TIPOS = {"fill_blank", "multiple_choice", "multiple_select", "free_text"}
 NORMALIZERS = {
     "lower", "trim", "collapse_spaces", "strip_punct", "strip_accents", "yo_to_e",

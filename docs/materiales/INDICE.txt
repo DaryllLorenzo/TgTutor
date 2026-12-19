@@ -13,6 +13,8 @@ Género.txt	Género de los sustantivos	A1	Pronombres personales; nociones básic
 Localizaciones.txt	Localizaciones y cómo pedir direcciones	A1	Casos dativo y preposicional, verbos de movimiento	Preguntar dónde está un lugar, entender indicaciones y usar el transporte público.
 Números.txt	Números: del 0 a las decenas de miles	A1	Ninguno	Contar, decir precios y formar números compuestos con miles.
 Plural.txt	Cómo formar el plural de los sustantivos	A1	Género de los sustantivos; terminaciones básicas de los casos	Formar el plural correctamente según el género y la terminación, y ajustar adjetivos y verbos en la frase.
+Prefijos.txt	Prefijos rusos y cómo cambian el significado	A2	Verbos de movimiento; nociones básicas de aspecto verbal	Reconocer los prefijos más frecuentes, deducir el significado de palabras nuevas y usar verbos prefijados en frases sencillas.
 Repaso general.txt	Repaso general de estructuras esenciales	A1-A2	Verbos, casos y estructuras de posesión	Repasar y automatizar las estructuras más usadas en la comunicación diaria.
+Sufijos.txt	Sufijos rusos y formación de palabras	A2	Género y número de los sustantivos; nociones básicas de adjetivo y verbo	Reconocer los sufijos más productivos, deducir el tipo de palabra que forman y crear palabras nuevas a partir de una raíz.
 Tiempos.txt	Tiempos verbales: presente, pasado y futuro	A1-A2	Formas personales de los verbos	Reconocer y conjugar los tres tiempos con las seis personas.
 To have.txt	Expresar posesión: У меня есть	A1	Pronombres personales y caso genitivo	Expresar posesión y ausencia con la estructura У меня есть / У меня нет.

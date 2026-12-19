@@ -1,0 +1,103 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Sufijos rusos y formación de palabras
+Nivel: A2
+Prerrequisitos: Género y número de los sustantivos; nociones básicas de adjetivo y verbo
+Objetivo de aprendizaje: Reconocer los sufijos más productivos, deducir el tipo de palabra que forman y crear palabras nuevas a partir de una raíz.
+Ideas clave:
+- El sufijo se añade al final de la raíz y puede cambiar la categoría de la palabra: мечтать → мечтатель, лес → лесной.
+- Los sufijos nominales crean personas, instrumentos, acciones y doctrinas: -тель, -чик/-щик, -ец, -к(а), -ств(о), -изм, -ация, -ист.
+- Los sufijos apreciativos añaden tamaño o valoración: -ик (pequeño), -ищ- (grande), -ин(а) (aumentativo), -ишк- (despectivo).
+- -чик aparece tras д, т, з, с, ж; -щик en el resto. -ов- va tras consonante dura y -ев- tras blanda o ж, ш, ц.
+===========================
+
+Sufijos rusos
+
+Un sufijo es un elemento que se añade al final de la raíz para formar una palabra nueva o modificar su significado. En ruso son esenciales para crear sustantivos, adjetivos, verbos y adverbios: con una misma raíz puedes obtener дом (casa), домик (casita), домище (casona) o домашний (doméstico). Aprender los sufijos es aprender a reconocer familias de palabras y a construir vocabulario por tu cuenta.
+
+1. Sufijos nominales (существительные)
+Sufijo	Significado	Ejemplos	Español
+-ТЕЛЬ	Designa al agente o al instrumento de una acción.	мечтать → мечтатель; выключить → выключатель	soñador; interruptor
+-ЧИК / -ЩИК	Agente o profesión. -чик tras д, т, з, с, ж; -щик en el resto.	переводить → переводчик; камень → каменщик	traductor; albañil
+-ЕЦ	Agente; también procedencia o pertenencia.	бороться → борец; гора → горец	luchador; montañés
+-УН	Agente, a menudo coloquial o de hábito; también instrumento.	врать → врун; колоть → колун	mentiroso; hacha para partir leña
+-Л(А) / -Л(О)	Agente femenino en -ла; instrumento neutro en -ло.	зубрить → зубрила; пугать → пугало	empollón; espantapájaros
+-К(А)	Acción, proceso o instrumento.	заправлять → заправка; тереть → тёрка	repostaje; rallador
+-СТВ(О)	Acción o estado; cualidad o colectivo.	строить → строительство; студент → студенчество	construcción; estudiantado
+-ИЗМ	Doctrinas, sistemas o movimientos; también fenómenos o tendencias.	марксизм; туризм	marxismo; turismo
+-АЦИЯ	Acción o proceso; también resultado o institución.	модернизация; организация	modernización; organización
+-ИСТ	Partidario de una doctrina; profesional o aficionado.	марксист; футболист	marxista; futbolista
+
+2. Sufijos de tamaño y valoración (уменьшительные, увеличительные, оценочные)
+Sufijo	Significado	Ejemplos	Español
+-ИК	Diminutivo de objeto o afectivo.	дом → домик; стол → столик	casita; mesita
+-ОК / -ЕК	Diminutivo afectivo. -ок tras consonante dura; -ек con vocal fugitiva.	гриб → грибок; кусок → кусочек	honguito; trocito
+-ИШК-	Diminutivo despectivo o de inferioridad; a veces compasivo.	город → городишко; воришка	ciudaducha; ladronzuelo
+-ИЩ-	Aumentativo, frecuentemente con matiz negativo.	дом → домище; сила → силища	casón; fuerzota
+-ИН(А)	Aumentativo de gran tamaño; también despectivo.	дом → домина; голос → голосина	casona; vozarrón
+
+3. Sufijos adjetivales (прилагательные)
+Sufijo	Significado	Ejemplos	Español
+-Н-	Relación o posesión.	лес → лесной; мать → материн	forestal; materno
+-СК-	Relación con lugares, personas o instituciones.	Москва → московский; пролетарий → пролетарский	moscovita; proletario
+-ОВ- / -ЕВ-	Posesión o relación. -ов- tras consonante dura; -ев- tras blanda o ж, ш, ц.	отец → отцов; боец → боевой	paterno; de combate
+-ИН-	Posesivo de personas o animales.	сестра → сестрин; орёл → орлиный	de la hermana; de águila
+-ЛИВ-	Tendencia o inclinación.	счастье → счастливый; дождь → дождливый	feliz; lluvioso
+-ИСТ-	Abundancia o presencia de algo; también semejanza o tendencia.	камень → каменистый; голос → голосистый	pedregoso; de voz potente
+-ЧАТ-	Posesión de una característica o estructura.	пузырь → пузырчатый; колено → коленчатый	burbujeante; articulado
+-ОНН- / -ЕНН-	Relación o cualidad, a menudo de origen culto.	революция → революционный; жизнь → жизненный	revolucionario; vital
+
+4. Sufijos verbales (глаголы)
+Sufijo	Significado	Ejemplos	Español
+-ОВА- / -ЕВА-	Realizar la acción relacionada con el sustantivo o adjetivo.	рисунок → рисовать; горе → горевать	dibujar; afligirse
+-ИВА- / -ЫВА-	Forma imperfectivos a partir de perfectivos; acción repetida o continua.	записать → записывать; рассказать → рассказывать	anotar (imperf.); contar (imperf.)
+-А- / -Я-	Verbos a partir de interjecciones, sustantivos o adjetivos.	ах → ахать; ужин → ужинать	decir «ay»; cenar
+-И-	Hacer que alguien o algo tenga la cualidad.	хулиган → хулиганить; сухой → сушить	gamberrear; secar
+
+5. Sufijos adverbiales (наречия)
+Sufijo	Significado	Ejemplos	Español
+-О	Adverbio de modo o de cantidad y grado.	хороший → хорошо; поздний → поздно	bien; tarde
+-СКИ / -ЦКИ	Adverbio de modo, a menudo con el prefijo по-.	русский → по-русски; немецкий → по-немецки	en ruso; en alemán
+-ЬИ	Adverbio de modo a partir de adjetivos posesivos o de relación.	волчий → по-волчьи; дружеский → по-дружески	como un lobo; amistosamente
+
+6. Sufijos de origen extranjero
+Sufijo	Significado	Ejemplos	Español
+-ИРОВА-	Verbos a partir de sustantivos o adjetivos de origen extranjero.	телефон → телефонировать; активный → активировать	telefonear; activar
+-ИЗАЦИЯ	Sustantivos de acción o proceso a partir de verbos en -ировать.	приватизировать → приватизация; модернизировать → модернизация	privatización; modernización
+-ОР	Agente o instrumento, a menudo de origen latino o francés.	дирижировать → дирижёр; ревизовать → ревизор	director de orquesta; revisor
+
+7. Ortografía y alternancias
+Algunos sufijos cambian de forma según la consonante final de la raíz o según la posición del acento:
+
+	•	-чик y -щик se distribuyen según la consonante precedente: tras д, т, з, с, ж se escribe -чик (переводчик, рассказчик); en los demás casos, -щик (каменщик, сварщик).
+	•	-ов- y -ев- alternan según la consonante final de la raíz: -ов- tras consonante dura (отцов) y -ев- tras consonante blanda o ж, ш, ц (боевой).
+	•	-ек conserva la vocal fugitiva: кусок → кусочек, pero замок → замочек; -ик mantiene la vocal: стол → столик.
+
+8. Mini ejercicio
+Formá la palabra que corresponda a partir de la raíz entre paréntesis:
+
+	1.	мечтать → ___ (soñador)
+	2.	переводить → ___ (traductor)
+	3.	камень → ___ (albañil)
+	4.	дом → ___ (casita)
+	5.	дом → ___ (casona)
+	6.	лес → ___ (forestal)
+	7.	счастье → ___ (feliz)
+	8.	рисунок → ___ (dibujar)
+	9.	записать → ___ (anotar, imperfectivo)
+	10.	русский → ___ (en ruso)
+
+Soluciones
+	1.	мечтатель — sufijo -тель, agente de la acción.
+	2.	переводчик — -чик tras consonante д.
+	3.	каменщик — -щик tras consonante н.
+	4.	домик — -ик, diminutivo.
+	5.	домище — -ищ-, aumentativo.
+	6.	лесной — -н-, adjetivo de relación.
+	7.	счастливый — -лив-, tendencia o inclinación.
+	8.	рисовать — -ова-, verbo denominativo.
+	9.	записывать — -ыва-, imperfectivo de записать.
+	10.	по-русски — -ски con el prefijo по-, adverbio de modo.
+
+9. Mi consejo final
+Aprende cada sufijo con dos o tres palabras de la misma familia, no como una terminación suelta: дом → домик → домище → домашний. Así el sufijo deja de ser una regla abstracta y se convierte en un patrón que reconoces al leer. Esta guía cubre los sufijos más productivos y frecuentes; dominarlos te permitirá comprender cómo se forman nuevas palabras en ruso y ampliar considerablemente tu vocabulario.

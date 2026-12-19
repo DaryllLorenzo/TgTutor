@@ -17,7 +17,6 @@ from repositories import (
 )
 
 SKILLS = ("conjugacion", "casos", "verbos", "vocabulario", "oraciones")
-STANDALONE_SKILLS = ("genero", "plural")
 _OLD = datetime.min.replace(tzinfo=timezone.utc)
 
 
@@ -80,11 +79,13 @@ def select_exercise(user_id: int, skill: str | None = None, lang: str = "ru") ->
     return None
 
 
-def select_standalone_exercise(user_id: int, lang: str = "ru") -> dict[str, Any] | None:
-    """Ejercicios de comandos propios (género/plural), nunca del pool de /practicar.
+def select_standalone_exercise(
+    user_id: int, skills: list[str] | tuple[str, ...], lang: str = "ru",
+) -> dict[str, Any] | None:
+    """Ejercicios de comandos propios (género/plural, sufijos), fuera de /practicar.
 
     Aplica la misma prioridad que /practicar (vencidas → nuevas → no dominadas)
-    pero acotado a los sets con `en_practica = false`.
+    pero acotado a las skills del comando y a los sets con `en_practica = false`.
     """
     attempted = attempted_today_ids(user_id)
     cards = user_cards(user_id)
@@ -99,12 +100,12 @@ def select_standalone_exercise(user_id: int, lang: str = "ru") -> dict[str, Any]
         for ex_id in due_ids
         if ex_id in due_by_id
         and ex_id not in attempted
-        and due_by_id[ex_id]["skill"] in STANDALONE_SKILLS
+        and due_by_id[ex_id]["skill"] in skills
     ]
     if due:
         return random.choice(due[:10])
 
-    active = fetch_exercises(skills=STANDALONE_SKILLS, lang=lang, en_practica=False)
+    active = fetch_exercises(skills=skills, lang=lang, en_practica=False)
     candidates = [e for e in active if e["id"] not in attempted]
 
     fresh = [e for e in candidates if e["id"] not in cards]

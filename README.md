@@ -22,11 +22,15 @@ Bot de Telegram para estudiar ruso en sesiones cortas (5 bloques de 5 min) con r
 
 ### Materiales de estudio (`docs/materiales/`)
 
-Guías de consulta en texto plano: género, plural, casos gramaticales, números, tiempos verbales, formas personales, "to have" (`У меня есть`), compras, localizaciones, estructuras frecuentes y repaso general. Todas empiezan con una ficha de aprendizaje homogénea; índice en `INDICE.txt`.
+Guías de consulta en texto plano: género, plural, prefijos, sufijos, casos gramaticales, números, tiempos verbales, formas personales, "to have" (`У меня есть`), compras, localizaciones, estructuras frecuentes y repaso general. Todas empiezan con una ficha de aprendizaje homogénea; índice en `INDICE.txt`.
 
 ## Fase 2: IA (parcial)
 
-**Ya con IA (OpenRouter):** la IA se usa **sólo para texto libre**, no para generar ejercicios del pool. Con `/textoia` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD. El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
+**Ya con IA (OpenRouter):** la IA se usa **sólo para texto libre**, no para generar ejercicios del pool.
+- Con `/textoia` la IA te propone un tema con palabras obligatorias y un mínimo de palabras; vos escribís, y la IA te corrige (feedback + versión corregida + score). Todo queda guardado en BD.
+- Con `/oracionia` la IA te da 4 palabras rusas y vos armás una oración con todas; la IA corrige, te dice si faltó alguna palabra y te da sugerencias de mejora.
+
+El modelo es configurable (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) y es best-effort: si la IA falla, el flujo tradicional sigue.
 
 Queda afuera: planes adaptativos por comportamiento, traducción automática, recordatorios inteligentes, audio/pronunciación, insignias, ranking, multiidioma real ni login web.
 
@@ -39,12 +43,12 @@ repositories.py         usuarios, intentos y tarjetas (UC-003/005/002)
 practice.py             selección, formato y evaluación de ejercicios
 srs.py                  reglas de maestría y repaso de mantenimiento (UC-002)
 normalize.py            normalizadores de respuestas
-ai.py                   cliente OpenRouter (sugerir tema + corregir texto libre)
+ai.py                   cliente OpenRouter (sugerir tema + corregir texto libre; palabras + corregir oración)
 schema.sql              contrato de tablas (users, exercises, cards, events, ...)
 scripts/build_exercises.py  .md → SQL idempotente
-docs/specs/             UC-001 a UC-007 (contrato de comportamiento)
+docs/specs/             UC-001 a UC-009 (contrato de comportamiento)
 docs/materiales/        guías de estudio + INDICE.txt
-docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md (incluye genero/ y plural/)
+docs/ejercicios/        sets de ejercicios en .md + _TEMPLATE.md (incluye genero/, plural/, prefijos/ y sufijos/)
 voices/Любава/          15 mp3 + Любава.md (textos, traducción y probabilidades)
 .github/workflows/      reminder-cron.yml (recordatorio programado en el runner) + reminder.yml y keepalive.yml (manuales)
 ```
@@ -57,10 +61,12 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/config` | Ver o cambiar ajustes: `tz`, `hora`, `recordatorio`, `idioma`. |
 | `/practicar` | Trae el siguiente ejercicio (primero las tarjetas que tocan hoy). |
 | `/genderandplurals` | Serie de género y plural: 3 opciones para el género y plural escrito con pista. No sale en `/practicar`; suma XP. |
-| `/progreso` | Muestra el progreso del día: práctica sobre el tope, aciertos, errores y puntaje total (práctica + género/plural). |
+| `/prefijosysufijos` | Serie de prefijos y sufijos: completar la palabra, elegir el afijo o escribir la derivada. No sale en `/practicar`; suma XP. `/sufijos` funciona como alias. |
+| `/progreso` | Muestra el progreso del día: práctica sobre el tope, aciertos, errores y puntaje total (práctica + género/plural + prefijos/sufijos). |
 | `/perfil` | Perfil con nivel, XP, racha, nivel por skill y estadísticas de escritura. |
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
 | `/textoia` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
+| `/oracionia` | La IA te da 4 palabras y vos formás una oración con todas; te corrige y sugiere mejoras. |
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
 Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje. El feedback muestra el acumulado real del día (respuestas, ✅ aciertos, ❌ errores y 🎯 puntaje `aciertos/total`), sumando `/practicar` y `/genderandplurals`.
@@ -69,7 +75,9 @@ La **sesión en curso** se guarda en `practice_sessions`: si Render se reinicia 
 
 `/genderandplurals` arma una serie aparte con 120 ejercicios (60 palabras × género + plural): te muestra la palabra en ruso con su significado en español, elegís masculino/femenino/neutro con 3 botones o escribís el plural (con **💡 Pista**). Cada respuesta suma XP a las skills `genero` y `plural`, se registra en `exercise_attempts` + `cards` y actualiza la sesión. No repite un ejercicio ya visto en el día local; si ya viste todos, responde «🎉 ¡Wow! Has terminado todos los ejercicios de hoy» con el resumen (bien/mal) y «regresa mañana». Cada feedback trae **Siguiente** y **Terminar**, y muestra el resumen de la sesión y del día. Estos ejercicios viven en sets con `en_practica: false`, así que nunca aparecen en `/practicar` (para incorporarlos en el futuro: cambiá el flag a `true` en el `.md` y volvé a aplicar el SQL).
 
-`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textoia` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
+`/prefijosysufijos` funciona igual que `/genderandplurals`, pero con 66 ejercicios sobre la formación de palabras: 30 de prefijos (`skill = prefijos`) y 36 de sufijos (`skill = sufijos`). Los ejercicios piden elegir el afijo correcto, completar una palabra con un hueco, escribir la derivada o seleccionar varias opciones. También viven en sets con `en_practica: false`, suman XP y comparten los contadores de sesión con la serie anterior, que se reinician al cambiar de serie. `/sufijos` sigue disponible como alias.
+
+`/escribir` propone un tema con palabras obligatorias y un mínimo de ~100 palabras; el texto se guarda siempre en `writing_submissions`. Los sábados el recordatorio envía automáticamente una tarea de escritura semanal (una por semana). Con `/textoia` la IA genera el tema y luego corrige tu redacción; el resultado (texto, score, feedback y versión corregida) queda guardado. Con `/oracionia` la IA te da 4 palabras rusas y una consigna; respondés con una oración que las use todas y la IA te dice si es correcta, te da la versión corregida y hasta 4 sugerencias de mejora. Con `/textos` ves tus últimos textos, lees uno completo o exportás todo a un `.txt` para compartir; `/perfil` muestra estadísticas de escritura (total, promedio, máximo y últimas longitudes) para ver tu progreso.
 
 Fase 1 es de uso personal: el bot sólo atiende al usuario configurado en `ADMIN_TELEGRAM_ID`. La pista se muestra sólo al tocar **💡 Pista**, y un ejercicio ya respondido no se repite en el mismo día local.
 
@@ -148,10 +156,10 @@ En Render cargar `DATABASE_URL`, `TELEGRAM_BOT_TOKEN` y `CRON_SECRET` como varia
 
 ## Estado actual
 
-Implementados los 6 UC: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel) y escritura larga guardada en BD.
+Implementados los UC 001 a 009: alta y ajustes (UC-003), ejercicios y evaluación (UC-005), repetición espaciada (UC-002), recordatorio real vía `/cron/reminder` (UC-001, con tarea de escritura semanal los sábados), perfil con XP/rachas/niveles (UC-006, con reset diario de racha y aviso de subida de nivel), serie de género/plural (UC-007), serie de sufijos (UC-008), oración con IA (UC-009) y escritura larga guardada en BD.
 
-Hay 240 ejercicios activos: 120 del pool de práctica (24 sets × 5) cubriendo las 5 skills originales —incluidos 4 sets nuevos de vida diaria: comida, ciudad, frases de conversación y rutina—, más 120 de género/plural (60 palabras × 2) con `en_practica = false` para el comando `/genderandplurals`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
+Hay 306 ejercicios activos: 120 del pool de práctica (24 sets × 5) cubriendo las 5 skills originales —incluidos 4 sets nuevos de vida diaria: comida, ciudad, frases de conversación y rutina—, 120 de género/plural (60 palabras × 2), 30 de prefijos (5 sets × 6) y 36 de sufijos (6 sets × 6); los tres últimos grupos tienen `en_practica = false` para `/genderandplurals` y `/prefijosysufijos`. Los textos de `/escribir` se guardan en `writing_submissions` con `source` (`free` o `weekly`) y se pueden revisar/exportar con `/textos`.
 
-**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Todo queda guardado en `writing_submissions` (columnas `ai_*`, `source='ai'`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
+**IA (OpenRouter):** se usa **sólo para texto libre** (no genera ejercicios del pool). Con `/textoia` la IA propone un tema con palabras obligatorias y un mínimo; escribís y la IA corrige (score + feedback + versión corregida). Con `/oracionia` la IA da 4 palabras y corrige la oración que el estudiante arma con ellas (correcto, score, versión corregida y sugerencias). Los textos largos quedan guardados en `writing_submissions` (columnas `ai_*`, `source='ai'`); las oraciones se guardan sólo como eventos (`ai_sentence_task_sent`, `ai_sentence_graded`). Modelo configurable `OPENROUTER_MODEL` (default `baidu/ernie-5.5-flash-preview:free`); best-effort: si la IA falla, el flujo tradicional sigue. Requiere `OPEN_ROUTER_API_KEY` en Render.
 
 Antes de arrancar el bot hay que aplicar `schema.sql` y `build/exercises.sql` en Neon (ver arriba). `schema.sql` es idempotente y migra la columna `skill` de intentos ya existentes.

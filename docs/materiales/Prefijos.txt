@@ -1,0 +1,96 @@
+=== FICHA DE APRENDIZAJE ===
+Idioma objetivo: ruso (ru)
+Tema: Prefijos rusos y cómo cambian el significado
+Nivel: A2
+Prerrequisitos: Verbos de movimiento; nociones básicas de aspecto verbal
+Objetivo de aprendizaje: Reconocer los prefijos más frecuentes, deducir el significado de palabras nuevas y usar verbos prefijados en frases sencillas.
+Ideas clave:
+- El prefijo se añade al inicio de la palabra y cambia su significado, no su raíz: бежать → вбежать, выбежать, убежать.
+- Los prefijos de dirección responden a «¿hacia dónde?»: в- (dentro), вы- (fuera), вз- (arriba), с- (abajo), у- (lejos), при- (acercándose), от- (alejándose).
+- за- y по- marcan el inicio de la acción; до- el final; пере- la repetición o el exceso; про- el paso a través.
+- Los prefijos без-/бес-, раз-/рас-, из-/ис- cambian -з por -с ante consonante sorda.
+===========================
+
+Prefijos rusos
+
+Un prefijo es un elemento que se añade al inicio de una palabra para modificar su significado. En ruso son fundamentales, sobre todo para formar verbos: una misma raíz puede dar вбежать (entrar corriendo), выбежать (salir corriendo), убежать (huir) o прибежать (llegar corriendo). Aprender los prefijos es aprender a multiplicar el vocabulario sin memorizar cada palabra por separado.
+
+1. El prefijo ДО- (do-)
+Tiene tres usos principales:
+
+	1.	Completar una acción (terminar de hacer algo).
+		дочитать (terminar de leer) → Я дочитаю книгу за выходные. (Terminaré de leer el libro durante el fin de semana.)
+	2.	Llegar a un límite o destino, especialmente con verbos de movimiento.
+		дойти (llegar a pie a un lugar) → Мы дошли до парка. (Llegamos al parque.)
+	3.	Alcanzar un estado o resultado mediante una acción gradual, a menudo con la construcción «до + genitivo».
+		дожить до старости (vivir hasta la vejez) → доиграться (llegar a un resultado negativo por jugar demasiado).
+
+2. Prefijos de dirección y espacio
+Prefijo	Significado	Ejemplos	Español
+В- / ВО-	Movimiento hacia adentro, entrada.	вбежать, войти	entrar corriendo, entrar
+ВЫ-	Movimiento hacia afuera, salida; también acción realizada a fondo o hasta su finalización.	выбежать, выучить	salir corriendo; aprender a fondo
+ВЗ- / ВС-	Movimiento hacia arriba.	взбежать	subir corriendo
+С- / СО-	Movimiento hacia abajo; también reunión, acción conjunta.	сбежать, собрать	bajar corriendo; recoger, juntar
+У-	Alejamiento, eliminación, acción de quitar.	убежать, убрать	huir, escaparse; retirar, quitar
+ПРИ-	Acercamiento, llegada; también unión o añadido.	прибежать, пришить	llegar corriendo; coser, pegar
+ОБ- / ОБО- / О-	Movimiento alrededor de algo; acción que rodea o cubre.	оббежать, обрасти	correr alrededor; cubrirse de algo que crece
+ОТ- / ОТО-	Alejamiento, separación, acción de apartar.	отбежать, отобрать	correr a un lado; quitar, privar
+ПОД- / ПОДО-	Acercamiento por debajo; también acción de acercarse.	подбежать, подобрать	acercarse corriendo; recoger
+ПЕРЕ-	Movimiento a través de; también rehacer, repetir o exceder.	перебежать, переписать, переесть	cruzar corriendo; reescribir; comer en exceso
+ПРО-	Movimiento a través de, penetración; también pasar de largo o perderse algo.	пробежать, проспать	correr a través; perderse algo por dormir
+ЗА-	Inicio de una acción; también movimiento hacia atrás o una visita breve.	заговорить, зайти	empezar a hablar; pasarse por un lugar
+ПО-	Inicio de una acción que dura un tiempo; también acción limitada.	побежать, почитать	ponerse a correr; leer un rato
+НА-	Movimiento hacia una superficie; también acumulación.	набежать, набрать	amontonarse; recoger, acumular
+
+3. Prefijos aspectuales y temporales
+Prefijo	Significado	Ejemplos	Español
+ПРЕ-	Intensidad, exceso (equivalente a «muy»); también acción que va más allá de un límite.	преувеличить, прервать	exagerar; interrumpir
+ПРЕД- / ПРЕДО-	Anterioridad, acción que precede a otra.	предвидеть, предсказать	prever; predecir
+НЕ-	Negación, significado opuesto.	непогода, нездоровый	mal tiempo; no saludable
+БЕЗ- / БЕС-	Ausencia, carencia de algo.	безголосый, беспомощный	sin voz; indefenso
+ВНЕ-	Fuera de, exterior.	внештатный, внешний	fuera de plantilla; externo
+МЕЖ- / МЕЖДУ-	Entre, intermedio.	межконтинентальный, международный	intercontinental; internacional
+РАЗ- / РАС-	Dispersión, separación; también deshacer o intensificar.	раздать, разлюбить, разбить	distribuir; dejar de querer; romper
+
+4. Prefijos de origen extranjero
+Prefijo	Significado	Ejemplos	Español
+А-	Negación, ausencia.	аморальный	amoral
+АНТИ-	Oposición, contrario.	антивирус, антиобщественный	antivirus; antisocial
+АРХИ-	Grado extremo, superior.	архимиллионер	archimillonario
+СУПЕР-	Exceso, grado máximo.	суперсовременный	ultramoderno
+УЛЬТРА-	Extremo, más allá de lo normal.	ультрасекретный	ultrasecreto
+КОНТР-	Oposición, contra.	контратака	contraataque
+ДЕ- / ДЕЗ-	Inversión, eliminación.	деионизация, дезориентация	desionización; desorientación
+
+5. La ortografía de -з / -с
+Algunos prefijos que terminan en -з o -с cambian su consonante final según el sonido inicial de la raíz:
+
+	•	Ante consonante sonora o vocal, el prefijo termina en -з: безголосый, издать, раздумье.
+	•	Ante consonante sorda, el prefijo termina en -с: беспомощный, испугать, расклеить.
+
+La regla se aplica a без-/бес-, воз-/вос-, из-/ис-, низ-/нис-, раз-/рас-, роз-/рос- y через-/черес-.
+
+6. Mini ejercicio
+Completá cada verbo con el prefijo que corresponda al significado entre paréntesis:
+
+	1.	___читать книгу за выходные (terminar de leer)
+	2.	___бежать из дома (salir corriendo)
+	3.	___бежать к маме (llegar corriendo)
+	4.	___бежать вверх по лестнице (subir corriendo)
+	5.	___писать текст (reescribir)
+	6.	___говорить (empezar a hablar)
+	7.	___читать полчаса (leer un rato)
+	8.	___дать подарки (distribuir)
+
+Soluciones
+	1.	дочитать — до- marca el final de la acción.
+	2.	выбежать — вы- indica salida.
+	3.	прибежать — при- indica acercamiento.
+	4.	взбежать — вз- indica movimiento hacia arriba.
+	5.	переписать — пере- indica rehacer.
+	6.	заговорить — за- indica el inicio de la acción.
+	7.	почитать — по- indica una acción limitada en el tiempo.
+	8.	раздать — раз- indica dispersión.
+
+7. Mi consejo final
+No memorices listas de prefijos aislados: apréndelos dentro de una familia de verbos. Toma una raíz de movimiento como -бежать y forma вбежать, выбежать, прибежать, убежать, перебежать. Cuando veas el patrón en cinco o seis palabras, el significado de las siguientes te saldrá por deducción. Esta guía cubre los prefijos más usados; existen otros menos frecuentes (пра-, су-, па-), pero con estos ya tienes una base sólida.

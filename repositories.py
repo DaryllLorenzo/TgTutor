@@ -21,7 +21,8 @@ SETTINGS_FIELDS = {
 USER_COLUMNS = (
     "id, telegram_id, username, first_name, target_language, ui_language, timezone, "
     "reminder_enabled, reminder_time, created_at, last_seen_at, deleted_at, "
-    "xp_total, current_streak, longest_streak, days_practiced, pending_writing"
+    "xp_total, current_streak, longest_streak, days_practiced, pending_writing, "
+    "pending_sentence"
 )
 CARD_COLUMNS = (
     "id, user_id, exercise_id, skill, lang, state, interval_days, ease_factor, "
@@ -157,8 +158,12 @@ def clear_pending_exercise(user_id: int) -> None:
     )
 
 
-def bump_gp_session(user_id: int, correct: bool) -> None:
-    """Suma un acierto o un error a la sesión de género/plural (atómico)."""
+def bump_series(user_id: int, correct: bool) -> None:
+    """Suma un acierto o un error a la serie activa (género/plural o sufijos).
+
+    Las columnas se llaman `gp_correct`/`gp_wrong` por historia, pero guardan los
+    contadores de la serie que esté en curso: sólo hay una activa por usuario.
+    """
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "INSERT INTO practice_sessions (user_id) VALUES (%s) "
@@ -172,7 +177,8 @@ def bump_gp_session(user_id: int, correct: bool) -> None:
         )
 
 
-def reset_gp_session(user_id: int) -> None:
+def reset_series(user_id: int) -> None:
+    """Reinicia los contadores de la serie activa."""
     save_session(user_id, gp_correct=0, gp_wrong=0)
 
 
@@ -566,6 +572,20 @@ def assign_writing(user_id: int, task: dict[str, Any], source: str) -> None:
 def clear_pending_writing(user_id: int) -> None:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("UPDATE users SET pending_writing = NULL WHERE id = %s", (user_id,))
+
+
+def assign_sentence_task(user_id: int, task: dict[str, Any]) -> None:
+    """Guarda la consigna de /oracionia pendiente de respuesta."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE users SET pending_sentence = %s::jsonb WHERE id = %s",
+            (json.dumps(task, ensure_ascii=False), user_id),
+        )
+
+
+def clear_pending_sentence(user_id: int) -> None:
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE users SET pending_sentence = NULL WHERE id = %s", (user_id,))
 
 
 def writing_submitted_this_week(user_id: int) -> bool:
