@@ -262,3 +262,24 @@ CREATE INDEX IF NOT EXISTS idx_events_type_date ON events (event_type, created_a
 CREATE INDEX IF NOT EXISTS idx_exercises_set ON exercises (set_id, activo);
 CREATE INDEX IF NOT EXISTS idx_exercises_filter ON exercises (skill, lang, activo);
 CREATE INDEX IF NOT EXISTS idx_exercises_pool ON exercises (en_practica, lang, activo);
+
+-- Tabla dedicada para /vocabulary: consulta de referencia, no ejercicio evaluable.
+-- No usa SRS, mastería ni tope diario.
+CREATE TABLE IF NOT EXISTS vocabulary_words (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    palabra     text NOT NULL,      -- palabra en cirílico (sin marcas de acento)
+    pronunciacion text NOT NULL,    -- transliteración con acento en la vocal tónica
+    tipo        text NOT NULL CHECK (tipo IN ('sustantivo', 'adjetivo', 'verbo')),
+    genero      text CHECK (genero IN ('masculino', 'femenino', 'neutro')),  -- solo sustantivos
+    traduccion  text NOT NULL,      -- significado en español
+    nivel       text NOT NULL CHECK (nivel IN ('A1', 'A2', 'B1', 'B2')),
+    activo      boolean NOT NULL DEFAULT TRUE,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_vocabulary_palabra_tipo
+    ON vocabulary_words (palabra, tipo);
+CREATE INDEX IF NOT EXISTS idx_vocabulary_activo
+    ON vocabulary_words (activo) WHERE activo = TRUE;
+CREATE INDEX IF NOT EXISTS idx_vocabulary_tipo_activo
+    ON vocabulary_words (tipo, activo) WHERE activo = TRUE;

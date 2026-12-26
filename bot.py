@@ -8,6 +8,8 @@ Comandos:
     /sufijos            alias de /prefijosysufijos
     /prefijosysufijos   serie de prefijos y sufijos (fuera del pool de /practicar)
     /oracionia          la IA da palabras y corrige la oración que compongas
+    /vocabulary n       n palabras al azar del pool de vocabulario (con acento,
+                        genero/tipo y opcion de ver traducciones)
 
 Arrancar:
     uv run python bot.py
@@ -82,6 +84,7 @@ from repositories import (
     skill_breakdown,
     update_user_settings,
     user_xp,
+    vocabulary_random,
     writing_history,
     writing_stats,
 )
@@ -252,6 +255,32 @@ def day_summary_text(user_id: int) -> str:
         f"📅 Hoy: {today['total']} respuestas · ✅ {today['correct']} · "
         f"❌ {today['wrong']} · 🎯 {score_text(today['correct'], today['total'])}"
     )
+
+
+VOCAB_MAX = 50
+
+
+def _tipo_label(tipo: str, genero: str | None) -> str:
+    """Etiqueta legible del tipo de palabra (género solo para sustantivos)."""
+    if tipo == "sustantivo":
+        return f"sustantivo, {genero}"
+    if tipo == "verbo":
+        return "verbo (infinitivo)"
+    if tipo == "adjetivo":
+        return "adjetivo (masc. sing.)"
+    return tipo
+
+
+def build_vocab_text(words: list[dict[str, Any]], show_translation: bool = False) -> str:
+    """Formatea el listado de palabras del pool de /vocabulary."""
+    lines: list[str] = []
+    for i, w in enumerate(words, start=1):
+        tipo = _tipo_label(w["tipo"], w.get("genero"))
+        parte = f"{i}. {w['palabra']} ({tipo}) — {w['pronunciacion']}"
+        if show_translation:
+            parte += f" — {w['traduccion']}"
+        lines.append(parte)
+    return "\n".join(lines)
 
 
 def restore_pending(
@@ -789,6 +818,39 @@ async def progreso_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     )
 
 
+async def vocabulary_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/vocabulary n: muestra n palabras al azar del pool, con opción de ver traducciones."""
+    if not is_private(update) or not is_allowed(update):
+        return
+    args = context.args or []
+    if not args:
+        await update.message.reply_text(
+            f"Uso: /vocabulary <n> (ej: /vocabulary 20). Máximo {VOCAB_MAX}."
+        )
+        return
+    try:
+        n = int(args[0])
+    except ValueError:
+        await update.message.reply_text("Número inválido. Ejemplo: /vocabulary 20")
+        return
+    if n < 1 or n > VOCAB_MAX:
+        await update.message.reply_text(f"El número debe estar entre 1 y {VOCAB_MAX}.")
+        return
+    user = ensure_user(update)
+    words = vocabulary_random(n)
+    if not words:
+        await update.message.reply_text(
+            "El pool de vocabulario está vacío. Pide al administrador que lo cargue."
+        )
+        return
+    context.user_data[f"vocab_{user['id']}"] = words
+    text = build_vocab_text(words, show_translation=False)
+    markup = InlineKeyboardMarkup([[
+        InlineKeyboardButton("🔤 Mostrar traducciones", callback_data=f"vocab:translations:{user['id']}"),
+    ]])
+    await update.message.reply_text(text, reply_markup=markup)
+
+
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if not is_private(update) or not is_allowed(update):
@@ -798,6 +860,18 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     data = query.data or ""
     kind, *parts = data.split(":")
     user = ensure_user(update)
+
+    if kind == "vocab" and parts and parts[0] == "translations":
+        target_user_id = int(parts[1])
+        words = context.user_data.get(f"vocab_{target_user_id}")
+        if not words:
+            await query.answer(
+                "La selección expiró. Volvé a ejecutar /vocabulary.", show_alert=True
+            )
+            return
+        text = build_vocab_text(words, show_translation=True)
+        await query.edit_message_text(text)
+        return
 
     if kind == "menu" and parts[0] == "practicar":
         await send_exercise(update, context)
@@ -1015,6 +1089,7 @@ def build_app() -> Application:
     # Alias: el comando nació como /sufijos y ahora cubre prefijos y sufijos.
     app.add_handler(CommandHandler("sufijos", prefijosysufijos_command))
     app.add_handler(CommandHandler("progreso", progreso_command))
+    app.add_handler(CommandHandler("vocabulary", vocabulary_command))
     app.add_handler(CommandHandler("perfil", perfil_command))
     app.add_handler(CommandHandler("escribir", escribir_command))
     app.add_handler(CommandHandler("textoia", texto_ai_command))

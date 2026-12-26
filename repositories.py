@@ -661,6 +661,18 @@ def reset_streak_if_inactive() -> int:
         return cur.rowcount
 
 
+def vocabulary_random(n: int) -> list[dict[str, Any]]:
+    """Devuelve n palabras al azar del pool de /vocabulary (solo activas)."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT id, palabra, pronunciacion, tipo, genero, traduccion, nivel "
+            "FROM vocabulary_words WHERE activo = TRUE "
+            "ORDER BY random() LIMIT %s",
+            (n,),
+        )
+        return cur.fetchall()
+
+
 def active_voices(categoria: str | None = None) -> list[dict[str, Any]]:
     where = "activo = TRUE"
     params: list[Any] = []

@@ -67,6 +67,7 @@ voices/Любава/          15 mp3 + Любава.md (textos, traducción y pr
 | `/escribir` | Propone una tarea de escritura (~100 palabras) y guarda tu texto. |
 | `/textoia` | La IA te sugiere un tema con requisitos; escribís y te corrige. |
 | `/oracionia` | La IA te da 4 palabras y vos formás una oración con todas; te corrige y sugiere mejoras. |
+| `/vocabulary n` | Muestra `n` palabras al azar del pool de vocabulario (ruso cirílico + pronunciación con acento, tipo y género). Incluye un botón para ver las traducciones al español. |
 | `/textos` | Lista tus textos, lee uno completo o exporta todo a un `.txt`. |
 
 Cada respuesta muestra su `skill` (conjugacion, casos, verbos, vocabulario u oraciones); el dato se persiste en `exercise_attempts.skill` para estadísticas históricas. Los ejercicios de selección (`multiple_choice` / `multiple_select`) se responden con botones; los de `free_text` se escriben como mensaje. El feedback muestra el acumulado real del día (respuestas, ✅ aciertos, ❌ errores y 🎯 puntaje `aciertos/total`), sumando `/practicar` y `/genderandplurals`.
